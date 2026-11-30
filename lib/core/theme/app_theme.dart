@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../extension/app_color_extension.dart';
 import 'app_colors.dart';
+
+export '../extension/app_color_extension.dart';
+export '../extension/context_extension.dart';
 export 'app_colors.dart';
 
 class AppTheme {
