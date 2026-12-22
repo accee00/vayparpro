@@ -298,9 +298,7 @@ class PreviewShowcaseFrame extends StatelessWidget {
             ),
           ),
           const Positioned.fill(
-            child: IgnorePointer(
-              child: _StageCornerTicks(inset: 8, length: 8),
-            ),
+            child: IgnorePointer(child: _StageCornerTicks(inset: 8, length: 8)),
           ),
           Padding(
             padding: padding,
@@ -350,7 +348,7 @@ class _StageCornerTicks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = context.colors.borderStrong.withValues(alpha: 0.55);
-    const thick = 1.2;
+    const thick = 1.32;
 
     Widget tick({
       double? top,

@@ -1,0 +1,42 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:get_it/get_it.dart';
+import 'package:vayparpro/features/auth/data/datasources/auth_remote_data_source.dart';
+import 'package:vayparpro/features/auth/data/repositories/auth_respository.dart';
+import 'package:vayparpro/features/auth/domain/repositories/auth_repository.dart';
+import 'package:vayparpro/features/auth/domain/usecases/log_out_usecase.dart';
+import 'package:vayparpro/features/auth/domain/usecases/sign_in_usecase.dart';
+import 'package:vayparpro/features/auth/domain/usecases/sign_up_usecase.dart';
+
+final GetIt sl = GetIt.instance;
+
+void initDi() {
+  sl.registerLazySingleton<FirebaseAuth>(() => FirebaseAuth.instance);
+  sl.registerLazySingleton<FirebaseFirestore>(() => FirebaseFirestore.instance);
+  sl.registerLazySingleton<FirebaseStorage>(() => FirebaseStorage.instance);
+
+  _initAuth();
+}
+
+void _initAuth() {
+  sl
+    ..registerLazySingleton<AuthRemoteDataSource>(
+      () => AuthRemoteDataSourceImpl(
+        auth: sl<FirebaseAuth>(),
+        fireStore: sl<FirebaseFirestore>(),
+      ),
+    )
+    ..registerLazySingleton<AuthRepository>(
+      () => AuthRepositoryImpl(remoteDataSource: sl<AuthRemoteDataSource>()),
+    )
+    ..registerLazySingleton<SignUpUseCase>(
+      () => SignUpUseCase(sl<AuthRepository>()),
+    )
+    ..registerLazySingleton<SignInUseCase>(
+      () => SignInUseCase(sl<AuthRepository>()),
+    )
+    ..registerLazySingleton<LogOutUseCase>(
+      () => LogOutUseCase(sl<AuthRepository>()),
+    );
+}

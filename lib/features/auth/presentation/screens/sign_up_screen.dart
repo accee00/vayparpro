@@ -22,11 +22,13 @@ class SignUpScreen extends StatefulWidget {
 
 class _SignUpScreenState extends State<SignUpScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
   @override
   void dispose() {
+    _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -56,6 +58,18 @@ class _SignUpScreenState extends State<SignUpScreen> {
           child: AutofillGroup(
             child: Column(
               children: [
+                AppTextField(
+                  label: 'Full name',
+                  hint: 'Your full name',
+                  controller: _nameController,
+                  validator: (v) =>
+                      Validators.requiredField(v, 'Enter your name'),
+                  keyboardType: TextInputType.name,
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.name],
+                ),
+                const SizedBox(height: 14),
                 AppTextField(
                   label: 'Email',
                   hint: 'you@yourstore.com',
