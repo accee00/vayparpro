@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/presentation/screens/onboarding_screen.dart';
 import '../../features/auth/presentation/screens/sign_in_screen.dart';
 import '../../features/auth/presentation/screens/sign_up_screen.dart';
+import '../../features/store_setup/presentation/screens/store_settings_screen.dart';
+import '../../features/store_setup/presentation/screens/store_setup_screen.dart';
 import 'app_routes.dart';
 
 final GoRouter appRouter = GoRouter(
@@ -22,6 +24,16 @@ final GoRouter appRouter = GoRouter(
       path: AppRoutes.signUp,
       name: AppRoutes.signUpName,
       builder: (context, state) => const SignUpScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.storeSetup,
+      name: AppRoutes.storeSetupName,
+      builder: (context, state) => const StoreSetupScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.storeSettings,
+      name: AppRoutes.storeSettingsName,
+      builder: (context, state) => const StoreSettingsScreen(),
     ),
   ],
 );

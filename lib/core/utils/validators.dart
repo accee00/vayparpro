@@ -35,4 +35,36 @@ class Validators {
       return null;
     };
   }
+
+  static final RegExp _phonePattern = RegExp(r'^[0-9+\-\s()]{7,15}$');
+  static final RegExp _upiPattern = RegExp(r'^[a-zA-Z0-9._\-]{2,}@[a-zA-Z]{2,}$');
+  static final RegExp _gstinPattern = RegExp(
+    r'^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$',
+  );
+
+  static String? requiredField(String? value, String message) {
+    if (value == null || value.trim().isEmpty) return message;
+    return null;
+  }
+
+  static String? phoneNumber(String? value) {
+    final phone = value?.trim() ?? '';
+    if (phone.isEmpty) return 'Enter a contact number';
+    if (!_phonePattern.hasMatch(phone)) return 'Enter a valid phone number';
+    return null;
+  }
+
+  static String? upiIdOptional(String? value) {
+    final vpa = value?.trim() ?? '';
+    if (vpa.isEmpty) return null;
+    if (!_upiPattern.hasMatch(vpa)) return 'Use format like yourshop@upi';
+    return null;
+  }
+
+  static String? gstinOptional(String? value) {
+    final gstin = value?.trim().toUpperCase() ?? '';
+    if (gstin.isEmpty) return null;
+    if (!_gstinPattern.hasMatch(gstin)) return 'Enter a valid 15-character GSTIN';
+    return null;
+  }
 }

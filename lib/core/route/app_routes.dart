@@ -10,6 +10,12 @@ class AppRoutes {
   static const String signUp = '/sign-up';
   static const String signUpName = 'signUp';
 
+  static const String storeSetup = '/store-setup';
+  static const String storeSetupName = 'storeSetup';
+
+  static const String storeSettings = '/store-settings';
+  static const String storeSettingsName = 'storeSettings';
+
   static const String home = '/';
   static const String homeName = 'home';
 }

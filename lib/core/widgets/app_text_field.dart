@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:vayparpro/core/extension/context_extension.dart';
 
-/// Labelled text field with optional trailing label action (e.g. Forgot password?).
-class AuthTextField extends StatefulWidget {
-  const AuthTextField({
+/// Shared labelled text field with optional trailing label action, prefix,
+/// multi-line support, and password show/hide toggle.
+class AppTextField extends StatefulWidget {
+  const AppTextField({
     super.key,
     required this.label,
     required this.controller,
@@ -13,7 +14,11 @@ class AuthTextField extends StatefulWidget {
     this.textInputAction,
     this.autofillHints,
     this.onSubmitted,
+    this.onChanged,
     this.labelTrailing,
+    this.prefixText,
+    this.maxLines = 1,
+    this.textCapitalization = TextCapitalization.none,
     this.isPassword = false,
   });
 
@@ -25,14 +30,18 @@ class AuthTextField extends StatefulWidget {
   final TextInputAction? textInputAction;
   final Iterable<String>? autofillHints;
   final ValueChanged<String>? onSubmitted;
+  final ValueChanged<String>? onChanged;
   final Widget? labelTrailing;
+  final String? prefixText;
+  final int maxLines;
+  final TextCapitalization textCapitalization;
   final bool isPassword;
 
   @override
-  State<AuthTextField> createState() => _AuthTextFieldState();
+  State<AppTextField> createState() => _AppTextFieldState();
 }
 
-class _AuthTextFieldState extends State<AuthTextField> {
+class _AppTextFieldState extends State<AppTextField> {
   bool _obscured = true;
 
   @override
@@ -69,6 +78,9 @@ class _AuthTextFieldState extends State<AuthTextField> {
           textInputAction: widget.textInputAction,
           autofillHints: widget.autofillHints,
           onFieldSubmitted: widget.onSubmitted,
+          onChanged: widget.onChanged,
+          maxLines: widget.isPassword ? 1 : widget.maxLines,
+          textCapitalization: widget.textCapitalization,
           obscureText: widget.isPassword && _obscured,
           autocorrect: false,
           enableSuggestions: !widget.isPassword,
@@ -80,6 +92,12 @@ class _AuthTextFieldState extends State<AuthTextField> {
           ),
           decoration: InputDecoration(
             hintText: widget.hint,
+            prefixText: widget.prefixText,
+            prefixStyle: context.textTheme.bodyLarge?.copyWith(
+              color: context.colors.textSecondary,
+              fontWeight: FontWeight.w600,
+              fontSize: 14.5,
+            ),
             suffixIcon: widget.isPassword
                 ? IconButton(
                     onPressed: () => setState(() => _obscured = !_obscured),

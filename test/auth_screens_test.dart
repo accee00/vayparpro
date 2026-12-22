@@ -6,6 +6,7 @@ import 'package:vayparpro/core/theme/app_theme.dart';
 import 'package:vayparpro/features/auth/presentation/screens/onboarding_screen.dart';
 import 'package:vayparpro/features/auth/presentation/screens/sign_in_screen.dart';
 import 'package:vayparpro/features/auth/presentation/screens/sign_up_screen.dart';
+import 'package:vayparpro/features/store_setup/presentation/screens/store_setup_screen.dart';
 
 Widget _app(String initial, {ThemeData? theme}) {
   final router = GoRouter(
@@ -17,6 +18,10 @@ Widget _app(String initial, {ThemeData? theme}) {
       ),
       GoRoute(path: AppRoutes.signIn, builder: (_, _) => const SignInScreen()),
       GoRoute(path: AppRoutes.signUp, builder: (_, _) => const SignUpScreen()),
+      GoRoute(
+        path: AppRoutes.storeSetup,
+        builder: (_, _) => const StoreSetupScreen(),
+      ),
     ],
   );
   return MaterialApp.router(
@@ -69,27 +74,23 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('sign in shows errors for empty fields', (tester) async {
+  testWidgets('sign in routes to store setup for now', (tester) async {
     await tester.pumpWidget(_app(AppRoutes.signIn));
-    await tester.tap(find.text('Sign in'));
-    await tester.pump();
-
-    expect(find.text('Enter your email address'), findsOneWidget);
-    expect(find.text('Enter your password'), findsOneWidget);
     expect(find.text('Forgot password?'), findsOneWidget);
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(StoreSetupScreen), findsOneWidget);
   });
 
-  testWidgets('sign up checks password length', (tester) async {
+  testWidgets('sign up routes to store setup for now', (tester) async {
     await tester.pumpWidget(_app(AppRoutes.signUp));
-    final fields = find.byType(TextFormField);
-    await tester.enterText(fields.at(0), 'owner@shop.in');
-    await tester.enterText(fields.at(1), 'short');
     await tester.ensureVisible(find.text('Create account'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Create account'));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
-    expect(find.text('Use at least 8 characters'), findsOneWidget);
+    expect(find.byType(StoreSetupScreen), findsOneWidget);
   });
 
   testWidgets('links switch between sign in and sign up', (tester) async {

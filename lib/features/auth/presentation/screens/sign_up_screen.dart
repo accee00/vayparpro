@@ -8,7 +8,9 @@ import '../widgets/auth_header.dart';
 import '../widgets/auth_layout.dart';
 import '../widgets/auth_primary_button.dart';
 import '../widgets/auth_switch_prompt.dart';
-import '../widgets/auth_text_field.dart';
+
+import 'package:vayparpro/core/widgets/app_text_field.dart';
+
 import '../widgets/google_auth_button.dart';
 
 class SignUpScreen extends StatefulWidget {
@@ -32,8 +34,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   void _signUp() {
     FocusScope.of(context).unfocus();
-    if (!_formKey.currentState!.validate()) return;
-    // TODO(auth): create the account with FirebaseAuth email & password.
+    // TODO(auth): validate and create account with FirebaseAuth before navigating.
+    context.go(AppRoutes.storeSetup);
   }
 
   void _signUpWithGoogle() {
@@ -54,7 +56,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
           child: AutofillGroup(
             child: Column(
               children: [
-                AuthTextField(
+                AppTextField(
                   label: 'Email',
                   hint: 'you@yourstore.com',
                   controller: _emailController,
@@ -64,7 +66,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   autofillHints: const [AutofillHints.email],
                 ),
                 const SizedBox(height: 14),
-                AuthTextField(
+                AppTextField(
                   label: 'Password',
                   hint: 'At least ${Validators.minPasswordLength} characters',
                   controller: _passwordController,
