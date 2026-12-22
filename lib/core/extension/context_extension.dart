@@ -74,4 +74,3 @@ extension ContextMediaQueryExtension on BuildContext {
   /// Whether device is in portrait mode.
   bool get isPortrait => orientation == Orientation.portrait;
 }
-

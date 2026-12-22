@@ -1,0 +1,99 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:vayparpro/core/route/app_routes.dart';
+import 'package:vayparpro/core/utils/validators.dart';
+
+import '../widgets/auth_divider.dart';
+import '../widgets/auth_header.dart';
+import '../widgets/auth_layout.dart';
+import '../widgets/auth_primary_button.dart';
+import '../widgets/auth_switch_prompt.dart';
+import '../widgets/auth_text_field.dart';
+import '../widgets/google_auth_button.dart';
+
+class SignUpScreen extends StatefulWidget {
+  const SignUpScreen({super.key});
+
+  @override
+  State<SignUpScreen> createState() => _SignUpScreenState();
+}
+
+class _SignUpScreenState extends State<SignUpScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  void _signUp() {
+    FocusScope.of(context).unfocus();
+    if (!_formKey.currentState!.validate()) return;
+    // TODO(auth): create the account with FirebaseAuth email & password.
+  }
+
+  void _signUpWithGoogle() {
+    // TODO(auth): Google sign-in through FirebaseAuth.
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AuthLayout(
+      content: [
+        const AuthHeader(
+          title: 'Create your account',
+          description: 'Set up your shop in under a minute.',
+        ),
+        const SizedBox(height: 20),
+        Form(
+          key: _formKey,
+          child: AutofillGroup(
+            child: Column(
+              children: [
+                AuthTextField(
+                  label: 'Email',
+                  hint: 'you@yourstore.com',
+                  controller: _emailController,
+                  validator: Validators.email,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.email],
+                ),
+                const SizedBox(height: 14),
+                AuthTextField(
+                  label: 'Password',
+                  hint: 'At least ${Validators.minPasswordLength} characters',
+                  controller: _passwordController,
+                  validator: Validators.newPassword,
+                  isPassword: true,
+                  textInputAction: TextInputAction.done,
+                  autofillHints: const [AutofillHints.newPassword],
+                  onSubmitted: (_) => _signUp(),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+      actions: [
+        AuthPrimaryButton(label: 'Create account', onPressed: _signUp),
+        const SizedBox(height: 14),
+        const AuthDivider(),
+        const SizedBox(height: 14),
+        GoogleAuthButton(
+          label: 'Sign up with Google',
+          onPressed: _signUpWithGoogle,
+        ),
+      ],
+      footer: AuthSwitchPrompt(
+        prompt: 'Already have an account?',
+        action: 'Sign in',
+        onTap: () => context.go(AppRoutes.signIn),
+      ),
+    );
+  }
+}

@@ -1,7 +1,8 @@
 import 'package:go_router/go_router.dart';
 
-import '../../features/onboarding/presentation/screens/onboarding_screen.dart';
-import '../../main.dart';
+import '../../features/auth/presentation/screens/onboarding_screen.dart';
+import '../../features/auth/presentation/screens/sign_in_screen.dart';
+import '../../features/auth/presentation/screens/sign_up_screen.dart';
 import 'app_routes.dart';
 
 final GoRouter appRouter = GoRouter(
@@ -13,10 +14,14 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => const OnboardingScreen(),
     ),
     GoRoute(
-      path: AppRoutes.home,
-      name: AppRoutes.homeName,
-      builder: (context, state) =>
-          const MyHomePage(title: 'VayparPro Home Page'),
+      path: AppRoutes.signIn,
+      name: AppRoutes.signInName,
+      builder: (context, state) => const SignInScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.signUp,
+      name: AppRoutes.signUpName,
+      builder: (context, state) => const SignUpScreen(),
     ),
   ],
 );

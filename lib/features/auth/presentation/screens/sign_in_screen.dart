@@ -1,0 +1,129 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:vayparpro/core/extension/context_extension.dart';
+import 'package:vayparpro/core/route/app_routes.dart';
+import 'package:vayparpro/core/theme/app_radius.dart';
+import 'package:vayparpro/core/utils/validators.dart';
+
+import '../widgets/auth_divider.dart';
+import '../widgets/auth_header.dart';
+import '../widgets/auth_layout.dart';
+import '../widgets/auth_primary_button.dart';
+import '../widgets/auth_switch_prompt.dart';
+import '../widgets/auth_text_field.dart';
+import '../widgets/google_auth_button.dart';
+
+class SignInScreen extends StatefulWidget {
+  const SignInScreen({super.key});
+
+  @override
+  State<SignInScreen> createState() => _SignInScreenState();
+}
+
+class _SignInScreenState extends State<SignInScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  void _signIn() {
+    FocusScope.of(context).unfocus();
+    if (!_formKey.currentState!.validate()) return;
+    // TODO(auth): sign in with FirebaseAuth email & password.
+  }
+
+  void _forgotPassword() {
+    FocusScope.of(context).unfocus();
+    // TODO(auth): send FirebaseAuth password reset email.
+  }
+
+  void _continueWithGoogle() {
+    // TODO(auth): Google sign-in through FirebaseAuth.
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AuthLayout(
+      content: [
+        const AuthHeader(
+          title: 'Welcome back',
+          description: 'Sign in to continue to your shop.',
+        ),
+        const SizedBox(height: 20),
+        Form(
+          key: _formKey,
+          child: AutofillGroup(
+            child: Column(
+              children: [
+                AuthTextField(
+                  label: 'Email',
+                  hint: 'you@yourstore.com',
+                  controller: _emailController,
+                  validator: Validators.email,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.email],
+                ),
+                const SizedBox(height: 14),
+                AuthTextField(
+                  label: 'Password',
+                  hint: 'Your password',
+                  controller: _passwordController,
+                  validator: Validators.requiredPassword,
+                  isPassword: true,
+                  textInputAction: TextInputAction.done,
+                  autofillHints: const [AutofillHints.password],
+                  onSubmitted: (_) => _signIn(),
+                  labelTrailing: TextButton(
+                    onPressed: _forgotPassword,
+                    style: TextButton.styleFrom(
+                      foregroundColor: context.colors.textSecondary,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 1,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                      ),
+                    ),
+                    child: Text(
+                      'Forgot password?',
+                      style: context.textTheme.labelSmall?.copyWith(
+                        color: context.colors.textSecondary,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+      actions: [
+        AuthPrimaryButton(label: 'Sign in', onPressed: _signIn),
+        const SizedBox(height: 14),
+        const AuthDivider(),
+        const SizedBox(height: 14),
+        GoogleAuthButton(
+          label: 'Continue with Google',
+          onPressed: _continueWithGoogle,
+        ),
+      ],
+      footer: AuthSwitchPrompt(
+        prompt: 'New to VayparPro?',
+        action: 'Create account',
+        onTap: () => context.go(AppRoutes.signUp),
+      ),
+    );
+  }
+}

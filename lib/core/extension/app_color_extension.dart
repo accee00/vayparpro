@@ -6,6 +6,7 @@ import '../theme/app_colors.dart';
 class AppCustomColors extends ThemeExtension<AppCustomColors> {
   const AppCustomColors({
     required this.bg,
+    required this.stage,
     required this.surface,
     required this.surfaceMuted,
     required this.textPrimary,
@@ -29,6 +30,7 @@ class AppCustomColors extends ThemeExtension<AppCustomColors> {
   });
 
   final Color bg;
+  final Color stage;
   final Color surface;
   final Color surfaceMuted;
   final Color textPrimary;
@@ -52,6 +54,7 @@ class AppCustomColors extends ThemeExtension<AppCustomColors> {
 
   static const light = AppCustomColors(
     bg: AppColors.bgLight,
+    stage: AppColors.stageLight,
     surface: AppColors.surfaceLight,
     surfaceMuted: AppColors.surfaceMutedLight,
     textPrimary: AppColors.textPrimaryLight,
@@ -61,21 +64,22 @@ class AppCustomColors extends ThemeExtension<AppCustomColors> {
     borderStrong: AppColors.borderStrongLight,
     primary: AppColors.primaryLight,
     onPrimary: AppColors.onPrimaryLight,
-    olive: AppColors.olive,
-    ochre: AppColors.ochre,
-    sky: AppColors.sky,
-    brick: AppColors.brick,
-    cash: AppColors.cash,
-    upi: AppColors.upi,
-    udhaar: AppColors.udhaar,
-    success: AppColors.success,
-    warning: AppColors.warning,
-    error: AppColors.error,
-    info: AppColors.info,
+    olive: AppColors.greenLight,
+    ochre: AppColors.amberLight,
+    sky: AppColors.blueLight,
+    brick: AppColors.redLight,
+    cash: AppColors.greenLight,
+    upi: AppColors.blueLight,
+    udhaar: AppColors.redLight,
+    success: AppColors.successLight,
+    warning: AppColors.warningLight,
+    error: AppColors.errorLight,
+    info: AppColors.infoLight,
   );
 
   static const dark = AppCustomColors(
     bg: AppColors.bgDark,
+    stage: AppColors.stageDark,
     surface: AppColors.surfaceDark,
     surfaceMuted: AppColors.surfaceMutedDark,
     textPrimary: AppColors.textPrimaryDark,
@@ -85,22 +89,23 @@ class AppCustomColors extends ThemeExtension<AppCustomColors> {
     borderStrong: AppColors.borderStrongDark,
     primary: AppColors.primaryDark,
     onPrimary: AppColors.onPrimaryDark,
-    olive: AppColors.olive,
-    ochre: AppColors.ochre,
-    sky: AppColors.sky,
-    brick: AppColors.brick,
-    cash: AppColors.cash,
-    upi: AppColors.upi,
-    udhaar: AppColors.udhaar,
-    success: AppColors.success,
-    warning: AppColors.warning,
-    error: AppColors.error,
-    info: AppColors.info,
+    olive: AppColors.greenDark,
+    ochre: AppColors.amberDark,
+    sky: AppColors.blueDark,
+    brick: AppColors.redDark,
+    cash: AppColors.greenDark,
+    upi: AppColors.blueDark,
+    udhaar: AppColors.redDark,
+    success: AppColors.successDark,
+    warning: AppColors.warningDark,
+    error: AppColors.errorDark,
+    info: AppColors.infoDark,
   );
 
   @override
   AppCustomColors copyWith({
     Color? bg,
+    Color? stage,
     Color? surface,
     Color? surfaceMuted,
     Color? textPrimary,
@@ -124,6 +129,7 @@ class AppCustomColors extends ThemeExtension<AppCustomColors> {
   }) {
     return AppCustomColors(
       bg: bg ?? this.bg,
+      stage: stage ?? this.stage,
       surface: surface ?? this.surface,
       surfaceMuted: surfaceMuted ?? this.surfaceMuted,
       textPrimary: textPrimary ?? this.textPrimary,
@@ -148,19 +154,27 @@ class AppCustomColors extends ThemeExtension<AppCustomColors> {
   }
 
   @override
-  AppCustomColors lerp(covariant ThemeExtension<AppCustomColors>? other, double t) {
+  AppCustomColors lerp(
+    covariant ThemeExtension<AppCustomColors>? other,
+    double t,
+  ) {
     if (other is! AppCustomColors) {
       return this;
     }
     return AppCustomColors(
       bg: Color.lerp(bg, other.bg, t) ?? bg,
+      stage: Color.lerp(stage, other.stage, t) ?? stage,
       surface: Color.lerp(surface, other.surface, t) ?? surface,
-      surfaceMuted: Color.lerp(surfaceMuted, other.surfaceMuted, t) ?? surfaceMuted,
+      surfaceMuted:
+          Color.lerp(surfaceMuted, other.surfaceMuted, t) ?? surfaceMuted,
       textPrimary: Color.lerp(textPrimary, other.textPrimary, t) ?? textPrimary,
-      textSecondary: Color.lerp(textSecondary, other.textSecondary, t) ?? textSecondary,
-      textTertiary: Color.lerp(textTertiary, other.textTertiary, t) ?? textTertiary,
+      textSecondary:
+          Color.lerp(textSecondary, other.textSecondary, t) ?? textSecondary,
+      textTertiary:
+          Color.lerp(textTertiary, other.textTertiary, t) ?? textTertiary,
       border: Color.lerp(border, other.border, t) ?? border,
-      borderStrong: Color.lerp(borderStrong, other.borderStrong, t) ?? borderStrong,
+      borderStrong:
+          Color.lerp(borderStrong, other.borderStrong, t) ?? borderStrong,
       primary: Color.lerp(primary, other.primary, t) ?? primary,
       onPrimary: Color.lerp(onPrimary, other.onPrimary, t) ?? onPrimary,
       olive: Color.lerp(olive, other.olive, t) ?? olive,

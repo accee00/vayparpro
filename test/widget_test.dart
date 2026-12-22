@@ -8,6 +8,6 @@ void main() {
 
     expect(find.text('V'), findsWidgets);
     expect(find.text('Skip'), findsOneWidget);
-    expect(find.text('CONTINUE'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
   });
 }
