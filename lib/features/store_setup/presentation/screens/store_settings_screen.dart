@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:vayparpro/core/extension/context_extension.dart';
 import 'package:vayparpro/core/theme/app_radius.dart';
+import 'package:vayparpro/core/utils/app_snackbar.dart';
 import 'package:vayparpro/core/utils/validators.dart';
 import 'package:vayparpro/features/auth/presentation/widgets/auth_primary_button.dart';
 
@@ -190,12 +191,7 @@ class _StoreSettingsScreenState extends State<StoreSettingsScreen> {
     }
     // TODO(store-setup): persist StoreProfile to local cache & Firestore.
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Store settings saved'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    showAppSnackBar(context, 'Store settings saved');
   }
 
   @override

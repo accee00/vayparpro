@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vayparpro/core/extension/context_extension.dart';
 import 'package:vayparpro/core/theme/app_colors.dart';
 import 'package:vayparpro/core/theme/app_radius.dart';
+import 'package:vayparpro/core/utils/app_snackbar.dart';
 import 'package:vayparpro/core/utils/validators.dart';
 import 'package:vayparpro/core/widgets/app_text_field.dart';
 import 'package:vayparpro/features/auth/presentation/widgets/auth_primary_button.dart';
@@ -128,12 +129,7 @@ class _StoreSetupScreenState extends State<StoreSetupScreen> {
       return;
     }
     // TODO(store-setup): persist StoreProfile to local cache & Firestore.
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Store setup complete'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    showAppSnackBar(context, 'Store setup complete');
   }
 
   void _toggleLogo() {

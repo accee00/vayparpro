@@ -1,14 +1,60 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fpdart/fpdart.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vayparpro/core/error/failure.dart';
 import 'package:vayparpro/core/route/app_routes.dart';
 import 'package:vayparpro/core/theme/app_theme.dart';
+import 'package:vayparpro/features/auth/domain/entities/user_entity.dart';
+import 'package:vayparpro/features/auth/domain/repositories/auth_repository.dart';
+import 'package:vayparpro/features/auth/domain/usecases/log_out_usecase.dart';
+import 'package:vayparpro/features/auth/domain/usecases/sign_in_usecase.dart';
+import 'package:vayparpro/features/auth/domain/usecases/sign_up_usecase.dart';
+import 'package:vayparpro/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:vayparpro/features/auth/presentation/screens/onboarding_screen.dart';
 import 'package:vayparpro/features/auth/presentation/screens/sign_in_screen.dart';
 import 'package:vayparpro/features/auth/presentation/screens/sign_up_screen.dart';
 import 'package:vayparpro/features/store_setup/presentation/screens/store_setup_screen.dart';
 
-Widget _app(String initial, {ThemeData? theme}) {
+class _FakeAuthRepository implements AuthRepository {
+  _FakeAuthRepository({this.failure});
+
+  final Failure? failure;
+
+  @override
+  Future<Either<Failure, UserEntity>> signUpWithEmailPassword({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    if (failure != null) return left(failure!);
+    return right(UserEntity(uid: 'uid-1', name: name, email: email));
+  }
+
+  @override
+  Future<Either<Failure, UserEntity>> signInWithEmailPassword({
+    required String email,
+    required String password,
+  }) async {
+    if (failure != null) return left(failure!);
+    return right(UserEntity(uid: 'uid-1', name: 'Rajesh', email: email));
+  }
+
+  @override
+  Future<Either<Failure, void>> logOut() async {
+    if (failure != null) return left(failure!);
+    return right(null);
+  }
+}
+
+Widget _app(String initial, {ThemeData? theme, Failure? authFailure}) {
+  final repo = _FakeAuthRepository(failure: authFailure);
+  final bloc = AuthBloc(
+    signUpUseCase: SignUpUseCase(repo),
+    signInUseCase: SignInUseCase(repo),
+    logOutUseCase: LogOutUseCase(repo),
+  );
   final router = GoRouter(
     initialLocation: initial,
     routes: [
@@ -24,9 +70,12 @@ Widget _app(String initial, {ThemeData? theme}) {
       ),
     ],
   );
-  return MaterialApp.router(
-    theme: theme ?? AppTheme.lightTheme,
-    routerConfig: router,
+  return BlocProvider<AuthBloc>(
+    create: (_) => bloc,
+    child: MaterialApp.router(
+      theme: theme ?? AppTheme.lightTheme,
+      routerConfig: router,
+    ),
   );
 }
 
@@ -74,23 +123,65 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('sign in routes to store setup for now', (tester) async {
+  testWidgets('sign in validates and routes to store setup via AuthBloc', (
+    tester,
+  ) async {
     await tester.pumpWidget(_app(AppRoutes.signIn));
     expect(find.text('Forgot password?'), findsOneWidget);
+
+    await tester.tap(find.text('Sign in'));
+    await tester.pump();
+    expect(find.text('Enter your email address'), findsOneWidget);
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'owner@store.com');
+    await tester.enterText(fields.at(1), 'secret123');
     await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
 
     expect(find.byType(StoreSetupScreen), findsOneWidget);
   });
 
-  testWidgets('sign up routes to store setup for now', (tester) async {
+  testWidgets('sign up validates and routes to store setup via AuthBloc', (
+    tester,
+  ) async {
     await tester.pumpWidget(_app(AppRoutes.signUp));
     await tester.ensureVisible(find.text('Create account'));
     await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Create account'));
+    await tester.pump();
+    expect(find.text('Enter your name'), findsOneWidget);
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'Rajesh Sharma');
+    await tester.enterText(fields.at(1), 'owner@store.com');
+    await tester.enterText(fields.at(2), 'secret123');
     await tester.tap(find.text('Create account'));
     await tester.pumpAndSettle();
 
     expect(find.byType(StoreSetupScreen), findsOneWidget);
+  });
+
+  testWidgets('sign in shows snackbar on AuthFailure', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        AppRoutes.signIn,
+        authFailure: const Failure(
+          'Invalid email or password.',
+          errorType: ErrorType.auth,
+        ),
+      ),
+    );
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'owner@store.com');
+    await tester.enterText(fields.at(1), 'wrongpass');
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Invalid email or password.'), findsOneWidget);
+    expect(find.byType(SignInScreen), findsOneWidget);
   });
 
   testWidgets('links switch between sign in and sign up', (tester) async {

@@ -8,6 +8,7 @@ import 'package:vayparpro/features/auth/domain/repositories/auth_repository.dart
 import 'package:vayparpro/features/auth/domain/usecases/log_out_usecase.dart';
 import 'package:vayparpro/features/auth/domain/usecases/sign_in_usecase.dart';
 import 'package:vayparpro/features/auth/domain/usecases/sign_up_usecase.dart';
+import 'package:vayparpro/features/auth/presentation/bloc/auth_bloc.dart';
 
 final GetIt sl = GetIt.instance;
 
@@ -38,5 +39,12 @@ void _initAuth() {
     )
     ..registerLazySingleton<LogOutUseCase>(
       () => LogOutUseCase(sl<AuthRepository>()),
+    )
+    ..registerFactory<AuthBloc>(
+      () => AuthBloc(
+        signUpUseCase: sl<SignUpUseCase>(),
+        signInUseCase: sl<SignInUseCase>(),
+        logOutUseCase: sl<LogOutUseCase>(),
+      ),
     );
 }
