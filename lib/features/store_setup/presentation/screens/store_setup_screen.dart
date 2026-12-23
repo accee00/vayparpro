@@ -10,7 +10,6 @@ import 'package:vayparpro/features/auth/presentation/widgets/brand_mark.dart';
 import 'package:vayparpro/features/auth/presentation/widgets/dot_grid_painter.dart';
 
 import '../../domain/models/store_profile.dart';
-import '../widgets/store_currency_sheet.dart';
 import '../widgets/store_receipt_preview.dart';
 import '../widgets/store_setup_stage.dart';
 
@@ -132,25 +131,9 @@ class _StoreSetupScreenState extends State<StoreSetupScreen> {
     showAppSnackBar(context, 'Store setup complete');
   }
 
-  void _toggleLogo() {
-    // TODO(store-setup): integrate image picker & Firebase Storage upload.
-    setState(() => _profile = _profile.copyWith(hasLogo: !_profile.hasLogo));
-  }
-
-  void _selectBusinessType(String type) {
+  void _selectBusinessType(BusinessType type) {
     FocusScope.of(context).unfocus();
     setState(() => _profile = _profile.copyWith(businessType: type));
-  }
-
-  Future<void> _pickCurrency() async {
-    FocusScope.of(context).unfocus();
-    final picked = await showStoreCurrencySheet(
-      context,
-      selected: _profile.currency,
-    );
-    if (picked != null) {
-      setState(() => _profile = _profile.copyWith(currency: picked));
-    }
   }
 
   @override
@@ -396,11 +379,7 @@ class _StoreSetupScreenState extends State<StoreSetupScreen> {
             accentColor: activeAccent,
           ),
           const SizedBox(height: 18),
-          _StoreIdentityStrip(
-            profile: _profile,
-            accentColor: activeAccent,
-            onLogoTap: _toggleLogo,
-          ),
+          _StoreIdentityStrip(profile: _profile, accentColor: activeAccent),
           const SizedBox(height: 18),
           Form(
             key: _shopFormKey,
@@ -427,7 +406,7 @@ class _StoreSetupScreenState extends State<StoreSetupScreen> {
                 AppTextField(
                   label: 'Phone number',
                   hint: '98765 43210',
-                  prefixText: _profile.currency.code == 'INR' ? '+91  ' : null,
+                  prefixText: '+91  ',
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
                   textInputAction: TextInputAction.next,
@@ -522,11 +501,6 @@ class _StoreSetupScreenState extends State<StoreSetupScreen> {
                   textInputAction: TextInputAction.done,
                   onChanged: (_) => _syncProfile(),
                 ),
-                const SizedBox(height: 16),
-                _CompactCurrencyRow(
-                  currency: _profile.currency,
-                  onTap: _pickCurrency,
-                ),
               ],
             ),
           ),
@@ -582,7 +556,7 @@ class _StoreSetupScreenState extends State<StoreSetupScreen> {
                   const SizedBox(width: 5),
                   Flexible(
                     child: Text(
-                      'Edit logo, GSTIN, UPI or notes anytime in Settings.',
+                      'Edit GSTIN, UPI or notes anytime in Settings.',
                       textAlign: TextAlign.center,
                       style: context.textTheme.labelSmall?.copyWith(
                         color: c.textTertiary,
@@ -645,18 +619,13 @@ class _StoreSetupScreenState extends State<StoreSetupScreen> {
   }
 }
 
-/// Light-weighted studio identity strip with tactile logo/monogram tile.
+/// Light-weighted studio identity strip displaying the live store monogram.
 /// Keeps visual weight balanced so the bottom CTA stays the sole hero action.
 class _StoreIdentityStrip extends StatelessWidget {
-  const _StoreIdentityStrip({
-    required this.profile,
-    required this.accentColor,
-    required this.onLogoTap,
-  });
+  const _StoreIdentityStrip({required this.profile, required this.accentColor});
 
   final StoreProfile profile;
   final Color accentColor;
-  final VoidCallback onLogoTap;
 
   @override
   Widget build(BuildContext context) {
@@ -664,126 +633,67 @@ class _StoreIdentityStrip extends StatelessWidget {
     final isDark = context.isDarkMode;
     final isEmpty = profile.storeName.trim().isEmpty;
 
-    return Material(
-      color: c.surfaceMuted.withValues(alpha: isDark ? 0.6 : 0.8),
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      child: InkWell(
-        onTap: onLogoTap,
+    return Container(
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: c.surfaceMuted.withValues(alpha: isDark ? 0.6 : 0.8),
+        border: Border.all(color: c.borderStrong, width: 1),
         borderRadius: BorderRadius.circular(AppRadius.md),
-        child: Container(
-          padding: const EdgeInsets.all(11),
-          decoration: BoxDecoration(
-            border: Border.all(color: c.borderStrong, width: 1),
-            borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: isEmpty ? c.surface : accentColor.withValues(alpha: 0.14),
+              border: Border.all(
+                color: isEmpty ? c.borderStrong : accentColor,
+                width: 1.2,
+              ),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              profile.initials,
+              style: context.textTheme.titleSmall?.copyWith(
+                color: isEmpty ? c.textPrimary : accentColor,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.2,
+              ),
+            ),
           ),
-          child: Row(
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: profile.hasLogo
-                          ? accentColor.withValues(alpha: 0.14)
-                          : c.surface,
-                      border: Border.all(
-                        color: profile.hasLogo ? accentColor : c.borderStrong,
-                        width: 1.2,
-                      ),
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
-                    ),
-                    alignment: Alignment.center,
-                    child: profile.hasLogo
-                        ? Icon(
-                            Icons.storefront_rounded,
-                            size: 22,
-                            color: accentColor,
-                          )
-                        : Text(
-                            profile.initials,
-                            style: context.textTheme.titleSmall?.copyWith(
-                              color: c.textPrimary,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.2,
-                            ),
-                          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isEmpty ? 'Your store name' : profile.storeName.trim(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.textTheme.titleSmall?.copyWith(
+                    color: isEmpty ? c.textTertiary : c.textPrimary,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                    letterSpacing: -0.3,
                   ),
-                  Positioned(
-                    right: -4,
-                    bottom: -4,
-                    child: Container(
-                      width: 20,
-                      height: 20,
-                      decoration: BoxDecoration(
-                        color: profile.hasLogo ? accentColor : c.primary,
-                        border: Border.all(color: c.surface, width: 1.5),
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
-                      ),
-                      child: Icon(
-                        profile.hasLogo
-                            ? Icons.edit_rounded
-                            : Icons.photo_camera_outlined,
-                        size: 10.5,
-                        color: profile.hasLogo
-                            ? AppColors.surfaceLight
-                            : c.onPrimary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      isEmpty ? 'Your store name' : profile.storeName.trim(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.textTheme.titleSmall?.copyWith(
-                        color: isEmpty ? c.textTertiary : c.textPrimary,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${profile.businessType} · ${profile.currency.code} (${profile.currency.symbol})',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.textTheme.labelSmall?.copyWith(
-                        color: c.textSecondary,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: c.surface,
-                  border: Border.all(color: c.border, width: 1),
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                ),
-                child: Text(
-                  profile.hasLogo ? 'Change' : 'Add logo',
+                const SizedBox(height: 2),
+                Text(
+                  profile.businessType.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: context.textTheme.labelSmall?.copyWith(
                     color: c.textSecondary,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 10.5,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -797,9 +707,9 @@ class _BusinessTypeSelector extends StatelessWidget {
     required this.onSelected,
   });
 
-  final String selected;
+  final BusinessType selected;
   final Color accentColor;
-  final ValueChanged<String> onSelected;
+  final ValueChanged<BusinessType> onSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -821,9 +731,9 @@ class _BusinessTypeSelector extends StatelessWidget {
           spacing: 7,
           runSpacing: 7,
           children: [
-            for (final type in StoreProfile.businessTypes)
+            for (final type in BusinessType.values)
               _BusinessTypeChip(
-                label: type,
+                label: type.label,
                 isSelected: type == selected,
                 accentColor: accentColor,
                 onTap: () => onSelected(type),
@@ -1051,81 +961,6 @@ class _LiveUpiPass extends StatelessWidget {
   }
 }
 
-/// Secondary currency selector strip keeping visual focus on UPI setup.
-class _CompactCurrencyRow extends StatelessWidget {
-  const _CompactCurrencyRow({required this.currency, required this.onTap});
-
-  final StoreCurrency currency;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-
-    return Material(
-      color: c.surfaceMuted.withValues(alpha: 0.65),
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            border: Border.all(color: c.border, width: 1),
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 30,
-                height: 24,
-                decoration: BoxDecoration(
-                  color: c.surface,
-                  border: Border.all(color: c.borderStrong, width: 1),
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  currency.symbol,
-                  style: context.textTheme.labelSmall?.copyWith(
-                    color: c.textPrimary,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 11.5,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Billing currency',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.textTheme.bodySmall?.copyWith(
-                    color: c.textSecondary,
-                    fontWeight: FontWeight.w500,
-                    fontSize: 12.5,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                currency.code,
-                style: context.textTheme.labelMedium?.copyWith(
-                  color: c.textPrimary,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 12.5,
-                ),
-              ),
-              const SizedBox(width: 2),
-              Icon(Icons.unfold_more_rounded, size: 16, color: c.textTertiary),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Interactive Step 3 summary checklist giving instant jump-back editing
 /// and eliminating the empty left column on tablet/wide viewports.
 class _SetupSummaryChecklist extends StatelessWidget {
@@ -1145,8 +980,8 @@ class _SetupSummaryChecklist extends StatelessWidget {
     final hasUpi = profile.upiId.trim().isNotEmpty;
     final phone = profile.phone.trim();
     final shopSummary = phone.isEmpty
-        ? profile.businessType
-        : '${profile.businessType} · ${profile.currency.code == 'INR' ? '+91 $phone' : phone}';
+        ? profile.businessType.label
+        : '${profile.businessType.label} · +91 $phone';
 
     return Container(
       decoration: BoxDecoration(
@@ -1168,9 +1003,7 @@ class _SetupSummaryChecklist extends StatelessWidget {
           _SummaryRow(
             dotColor: hasUpi ? c.upi : c.textTertiary,
             label: 'UPI payments',
-            value: hasUpi
-                ? 'QR enabled · ${profile.currency.code}'
-                : 'Skipped · ${profile.currency.code}',
+            value: hasUpi ? 'QR enabled' : 'Skipped',
             actionLabel: hasUpi ? 'Edit' : 'Add',
             onAction: onEditPayments,
           ),

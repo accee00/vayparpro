@@ -6,7 +6,6 @@ import 'package:vayparpro/core/utils/validators.dart';
 import 'package:vayparpro/features/auth/presentation/widgets/auth_primary_button.dart';
 
 import '../../domain/models/store_profile.dart';
-import '../widgets/store_currency_sheet.dart';
 import '../widgets/store_edit_sheets.dart';
 import '../widgets/store_identity_card.dart';
 import '../widgets/store_receipt_preview.dart';
@@ -81,7 +80,7 @@ class _StoreSettingsScreenState extends State<StoreSettingsScreen> {
       label: 'Contact number',
       initialValue: _profile.phone,
       hint: '98765 43210',
-      prefixText: _profile.currency.code == 'INR' ? '+91  ' : null,
+      prefixText: '+91  ',
       keyboardType: TextInputType.phone,
       validator: Validators.phoneNumber,
     );
@@ -138,16 +137,6 @@ class _StoreSettingsScreenState extends State<StoreSettingsScreen> {
     }
   }
 
-  Future<void> _editCurrency() async {
-    final picked = await showStoreCurrencySheet(
-      context,
-      selected: _profile.currency,
-    );
-    if (picked != null) {
-      setState(() => _profile = _profile.copyWith(currency: picked));
-    }
-  }
-
   Future<void> _editFooter() async {
     final value = await showStoreTextFieldSheet(
       context,
@@ -160,11 +149,6 @@ class _StoreSettingsScreenState extends State<StoreSettingsScreen> {
     if (value != null) {
       setState(() => _profile = _profile.copyWith(receiptFooter: value));
     }
-  }
-
-  void _onLogoTap() {
-    // TODO(store-setup): integrate image picker & Firebase Storage upload.
-    setState(() => _profile = _profile.copyWith(hasLogo: !_profile.hasLogo));
   }
 
   void _openPreview() {
@@ -338,7 +322,6 @@ class _StoreSettingsScreenState extends State<StoreSettingsScreen> {
           profile: _profile,
           completedCount: _completedEssential,
           totalRequired: _totalEssential,
-          onLogoTap: _onLogoTap,
           onEditNameTap: _editStoreName,
         ),
         const SizedBox(height: 18),
@@ -358,18 +341,14 @@ class _StoreSettingsScreenState extends State<StoreSettingsScreen> {
             _ProfileRow(
               icon: Icons.category_outlined,
               label: 'Business type',
-              value: _profile.businessType,
+              value: _profile.businessType.label,
               onTap: _editBusinessType,
             ),
             Divider(height: 1, color: c.border),
             _ProfileRow(
               icon: Icons.call_outlined,
               label: 'Phone number',
-              value: hasPhone
-                  ? (_profile.currency.code == 'INR'
-                        ? '+91 ${_profile.phone.trim()}'
-                        : _profile.phone.trim())
-                  : 'Tap to add',
+              value: hasPhone ? '+91 ${_profile.phone.trim()}' : 'Tap to add',
               isPlaceholder: !hasPhone,
               accentColor: hasPhone ? c.cash : null,
               onTap: _editPhone,
@@ -405,13 +384,6 @@ class _StoreSettingsScreenState extends State<StoreSettingsScreen> {
               isPlaceholder: !hasUpi,
               accentColor: hasUpi ? c.upi : null,
               onTap: _editUpi,
-            ),
-            Divider(height: 1, color: c.border),
-            _ProfileRow(
-              icon: Icons.currency_rupee_rounded,
-              label: 'Currency',
-              value: '${_profile.currency.code} (${_profile.currency.symbol})',
-              onTap: _editCurrency,
             ),
             Divider(height: 1, color: c.border),
             _ProfileRow(

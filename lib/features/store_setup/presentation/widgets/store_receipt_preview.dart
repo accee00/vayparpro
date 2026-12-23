@@ -15,7 +15,7 @@ class StoreReceiptPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final isDark = context.isDarkMode;
-    final sym = profile.currency.symbol;
+    const sym = StoreProfile.currencySymbol;
     final displayName = profile.storeName.trim().isEmpty
         ? 'Your Store Name'
         : profile.storeName.trim();
@@ -63,19 +63,13 @@ class StoreReceiptPreview extends StatelessWidget {
                     borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
                   alignment: Alignment.center,
-                  child: profile.hasLogo
-                      ? Icon(
-                          Icons.storefront_rounded,
-                          size: 20,
-                          color: isDark ? c.textPrimary : c.onPrimary,
-                        )
-                      : Text(
-                          profile.initials,
-                          style: context.textTheme.labelLarge?.copyWith(
-                            color: isDark ? c.textPrimary : c.onPrimary,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
+                  child: Text(
+                    profile.initials,
+                    style: context.textTheme.labelLarge?.copyWith(
+                      color: isDark ? c.textPrimary : c.onPrimary,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 10),
               ],
@@ -141,7 +135,7 @@ class StoreReceiptPreview extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    profile.businessType.toUpperCase(),
+                    profile.businessType.label.toUpperCase(),
                     style: context.textTheme.labelSmall?.copyWith(
                       color: c.textTertiary,
                       fontWeight: FontWeight.w600,

@@ -321,11 +321,11 @@ class _UpiSheetBodyState extends State<_UpiSheetBody> {
 }
 
 /// Sharp single-select sheet for choosing the business type.
-Future<String?> showBusinessTypeSheet(
+Future<BusinessType?> showBusinessTypeSheet(
   BuildContext context, {
-  required String selected,
+  required BusinessType selected,
 }) {
-  return showModalBottomSheet<String>(
+  return showModalBottomSheet<BusinessType>(
     context: context,
     backgroundColor: context.colors.surface,
     shape: const RoundedRectangleBorder(
@@ -345,11 +345,11 @@ Future<String?> showBusinessTypeSheet(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (int i = 0; i < StoreProfile.businessTypes.length; i++) ...[
+              for (int i = 0; i < BusinessType.values.length; i++) ...[
                 if (i > 0) Divider(height: 1, color: c.border),
                 Builder(
                   builder: (_) {
-                    final type = StoreProfile.businessTypes[i];
+                    final type = BusinessType.values[i];
                     final isSelected = type == selected;
                     return InkWell(
                       onTap: () => Navigator.of(sheetContext).pop(type),
@@ -363,7 +363,7 @@ Future<String?> showBusinessTypeSheet(
                           children: [
                             Expanded(
                               child: Text(
-                                type,
+                                type.label,
                                 style: sheetContext.textTheme.bodyMedium
                                     ?.copyWith(
                                       color: c.textPrimary,

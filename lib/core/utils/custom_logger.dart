@@ -18,7 +18,7 @@ void initLogger({required Level level}) {
   });
 }
 
-void info(Object message) {
+void logInfo(Object message) {
   logger.info(message);
 }
 

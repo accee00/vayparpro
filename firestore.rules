@@ -1,0 +1,146 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Target database: `vayparpro` (named Cloud Firestore database)
+    //
+    // Collection: users
+    // Document ID: {userId} (must match Firebase Auth UID)
+    // Written by: AuthRemoteDataSourceImpl (UserModel.toJson())
+    // Fields:
+    //   - uid: string (required, immutable, 1..128 chars, must equal userId & request.auth.uid)
+    //   - name: string (required, 1..100 chars, non-empty after trim)
+    //   - email: string (required, immutable, valid email format, <= 254 chars,
+    //            must match request.auth.token.email when present on token)
+    //   - fcmToken: string | null (optional/nullable, when string: 1..1024 chars)
+    //
+    // All other collections/paths are denied by default until explicitly modeled
+    // (e.g., store_setup persistence is not yet implemented).
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request is from a signed-in user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the signed-in user owns the document path {userId}
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Ensure uid (when present) matches the authenticated user on create
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure uid cannot be changed on update
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // Validate required fields exist on the resulting document
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate the resulting document contains only allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Ensure immutable fields were not modified on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate email format and length (RFC 5321 max length = 254)
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() >= 3 &&
+        email.size() <= 254 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Ensure email matches the signed-in user's auth token email when present
+    function matchesAuthEmail(email) {
+      return !('email' in request.auth.token) ||
+        !(request.auth.token.email is string) ||
+        request.auth.token.email.size() == 0 ||
+        email.lower() == request.auth.token.email.lower();
+    }
+
+    // Validate an optional, nullable string field with length bounds
+    function isValidOptionalNullableString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is string &&
+         data[field].size() >= minLen &&
+         data[field].size() <= maxLen);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    // Strict schema & value validator for users/{userId} (used in BOTH create & update)
+    function isValidUser(data, userId) {
+      return hasOnlyAllowedFields(['uid', 'name', 'email', 'fcmToken']) &&
+        hasRequiredFields(['uid', 'name', 'email']) &&
+        data.uid is string &&
+        data.uid.size() > 0 &&
+        data.uid.size() <= 128 &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        data.name is string &&
+        data.name.trim().size() >= 1 &&
+        data.name.size() <= 100 &&
+        isValidEmail(data.email) &&
+        matchesAuthEmail(data.email) &&
+        isValidOptionalNullableString(data, 'fcmToken', 1, 1024);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // User profile documents (contains PII: email, name, fcmToken)
+    match /users/{userId} {
+      // Strictly owner-only single-document read; block collection listing
+      allow get: if isOwner(userId);
+      allow list: if false;
+
+      // Owner-only creation with strict schema and identity verification
+      allow create: if isOwner(userId) &&
+        uidUnchanged() &&
+        isValidUser(request.resource.data, userId);
+
+      // Owner-only update with strict schema validation and immutable uid/email
+      allow update: if isOwner(userId) &&
+        uidNotModified() &&
+        areImmutableFieldsUnchanged(['uid', 'email']) &&
+        isValidUser(request.resource.data, userId);
+
+      // Owner can delete only their own profile document
+      allow delete: if isOwner(userId);
+    }
+
+    // ===============================================================
+    // Default Deny Catch-All
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

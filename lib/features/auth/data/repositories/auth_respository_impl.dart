@@ -26,11 +26,17 @@ class AuthRepositoryImpl implements AuthRepository {
     required String email,
     required String password,
   }) async {
+    logInfo(
+      '[signUpWithEmailPassword] → request: name=${name.trim()}, email=${email.trim()}',
+    );
     try {
       final user = await _remoteDataSource.signUpWithEmailPassword(
         name: name,
         email: email,
         password: password,
+      );
+      logInfo(
+        '[signUpWithEmailPassword] ← response: uid=${user.uid}, name=${user.name}, email=${user.email}',
       );
       return right(user);
     } on FirebaseAuthException catch (e, st) {
@@ -50,10 +56,14 @@ class AuthRepositoryImpl implements AuthRepository {
     required String email,
     required String password,
   }) async {
+    logInfo('[signInWithEmailPassword] → request: email=${email.trim()}');
     try {
       final user = await _remoteDataSource.signInWithEmailPassword(
         email: email,
         password: password,
+      );
+      logInfo(
+        '[signInWithEmailPassword] ← response: uid=${user.uid}, name=${user.name}, email=${user.email}',
       );
       return right(user);
     } on FirebaseAuthException catch (e, st) {
@@ -70,8 +80,10 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<Either<Failure, void>> logOut() async {
+    logInfo('[logOut] → request');
     try {
       await _remoteDataSource.logOut();
+      logInfo('[logOut] ← response: signed out');
       return right(null);
     } on FirebaseAuthException catch (e, st) {
       _logAuthException('logOut', e, st);
@@ -84,8 +96,12 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Stream<Either<Failure, UserEntity?>> getCurrentUser() async* {
+    logInfo('[getCurrentUser] → subscribing to auth state stream');
     try {
       await for (final user in _remoteDataSource.getCurrentUser()) {
+        logInfo(
+          '[getCurrentUser] ← emit: ${user == null ? 'null' : 'uid=${user.uid}, name=${user.name}, email=${user.email}'}',
+        );
         yield right(user);
       }
     } on FirebaseAuthException catch (e, st) {

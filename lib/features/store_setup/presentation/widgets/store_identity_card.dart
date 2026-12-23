@@ -4,22 +4,19 @@ import 'package:vayparpro/core/theme/app_radius.dart';
 
 import '../../domain/models/store_profile.dart';
 
-/// Bold high-contrast Mono-Vivid business identity card at top of Store Setup.
-/// Embeds the logo/monogram tile directly — no separate awkward upload row.
+/// Bold high-contrast Mono-Vivid business identity card showing live initials.
 class StoreIdentityCard extends StatelessWidget {
   const StoreIdentityCard({
     super.key,
     required this.profile,
     required this.completedCount,
     required this.totalRequired,
-    required this.onLogoTap,
     required this.onEditNameTap,
   });
 
   final StoreProfile profile;
   final int completedCount;
   final int totalRequired;
-  final VoidCallback onLogoTap;
   final VoidCallback onEditNameTap;
 
   @override
@@ -55,60 +52,26 @@ class StoreIdentityCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              // Embedded tappable logo / live initials monogram.
-              GestureDetector(
-                onTap: onLogoTap,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Container(
-                      width: 52,
-                      height: 52,
-                      decoration: BoxDecoration(
-                        color: tileBg,
-                        border: Border.all(
-                          color: fgPrimary.withValues(alpha: 0.24),
-                          width: 1,
-                        ),
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                      ),
-                      alignment: Alignment.center,
-                      child: profile.hasLogo
-                          ? Icon(
-                              Icons.storefront_rounded,
-                              size: 24,
-                              color: fgPrimary,
-                            )
-                          : Text(
-                              profile.initials,
-                              style: context.textTheme.titleMedium?.copyWith(
-                                color: fgPrimary,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.4,
-                              ),
-                            ),
-                    ),
-                    Positioned(
-                      right: -4,
-                      bottom: -4,
-                      child: Container(
-                        width: 20,
-                        height: 20,
-                        decoration: BoxDecoration(
-                          color: fgPrimary,
-                          border: Border.all(color: cardBg, width: 1.5),
-                          borderRadius: BorderRadius.circular(AppRadius.sm),
-                        ),
-                        child: Icon(
-                          profile.hasLogo
-                              ? Icons.edit_rounded
-                              : Icons.photo_camera_outlined,
-                          size: 10.5,
-                          color: cardBg,
-                        ),
-                      ),
-                    ),
-                  ],
+              // Live initials monogram tile.
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: tileBg,
+                  border: Border.all(
+                    color: fgPrimary.withValues(alpha: 0.24),
+                    width: 1,
+                  ),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  profile.initials,
+                  style: context.textTheme.titleMedium?.copyWith(
+                    color: fgPrimary,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.4,
+                  ),
                 ),
               ),
               const SizedBox(width: 14),
@@ -142,7 +105,7 @@ class StoreIdentityCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          '${profile.businessType} · ${profile.currency.code} (${profile.currency.symbol})',
+                          profile.businessType.label,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: context.textTheme.labelSmall?.copyWith(

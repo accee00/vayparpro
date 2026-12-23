@@ -1,40 +1,32 @@
-/// Supported store currencies for billing and receipts.
-class StoreCurrency {
-  const StoreCurrency({
-    required this.code,
-    required this.symbol,
-    required this.name,
-  });
+/// Supported retail business categories for a store profile.
+enum BusinessType {
+  kirana('Kirana'),
+  medical('Medical'),
+  apparel('Apparel'),
+  electronics('Electronics'),
+  bakery('Bakery'),
+  other('Other');
 
-  final String code;
-  final String symbol;
-  final String name;
+  const BusinessType(this.label);
 
-  static const StoreCurrency inr = StoreCurrency(
-    code: 'INR',
-    symbol: '₹',
-    name: 'Indian Rupee',
-  );
+  final String label;
 
-  static const List<StoreCurrency> supported = [
-    inr,
-    StoreCurrency(code: 'USD', symbol: '\$', name: 'US Dollar'),
-    StoreCurrency(code: 'EUR', symbol: '€', name: 'Euro'),
-    StoreCurrency(code: 'GBP', symbol: '£', name: 'British Pound'),
-    StoreCurrency(code: 'AED', symbol: 'AED', name: 'UAE Dirham'),
-  ];
+  static BusinessType fromName(String? value) {
+    return BusinessType.values.firstWhere(
+      (type) => type.name == value || type.label == value,
+      orElse: () => BusinessType.other,
+    );
+  }
 }
 
 /// Store details and receipt preferences configured during store setup.
 class StoreProfile {
   const StoreProfile({
     this.storeName = '',
-    this.businessType = 'Kirana',
+    this.businessType = BusinessType.kirana,
     this.phone = '',
     this.address = '',
     this.gstin = '',
-    this.hasLogo = false,
-    this.currency = StoreCurrency.inr,
     this.upiId = '',
     this.upiDisplayName = '',
     this.showLogoOnReceipt = true,
@@ -42,13 +34,13 @@ class StoreProfile {
     this.receiptFooter = 'Thank you for shopping with us!',
   });
 
+  static const String currencySymbol = '₹';
+
   final String storeName;
-  final String businessType;
+  final BusinessType businessType;
   final String phone;
   final String address;
   final String gstin;
-  final bool hasLogo;
-  final StoreCurrency currency;
   final String upiId;
   final String upiDisplayName;
   final bool showLogoOnReceipt;
@@ -76,23 +68,12 @@ class StoreProfile {
       ? upiDisplayName.trim()
       : storeName.trim();
 
-  static const List<String> businessTypes = [
-    'Kirana',
-    'Medical',
-    'Apparel',
-    'Electronics',
-    'Bakery',
-    'Other',
-  ];
-
   StoreProfile copyWith({
     String? storeName,
-    String? businessType,
+    BusinessType? businessType,
     String? phone,
     String? address,
     String? gstin,
-    bool? hasLogo,
-    StoreCurrency? currency,
     String? upiId,
     String? upiDisplayName,
     bool? showLogoOnReceipt,
@@ -105,8 +86,6 @@ class StoreProfile {
       phone: phone ?? this.phone,
       address: address ?? this.address,
       gstin: gstin ?? this.gstin,
-      hasLogo: hasLogo ?? this.hasLogo,
-      currency: currency ?? this.currency,
       upiId: upiId ?? this.upiId,
       upiDisplayName: upiDisplayName ?? this.upiDisplayName,
       showLogoOnReceipt: showLogoOnReceipt ?? this.showLogoOnReceipt,
