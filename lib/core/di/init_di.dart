@@ -1,7 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
+import 'package:logging/logging.dart';
+import 'package:vayparpro/core/utils/custom_logger.dart';
 import 'package:vayparpro/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:vayparpro/features/auth/data/repositories/auth_respository.dart';
 import 'package:vayparpro/features/auth/domain/repositories/auth_repository.dart';
@@ -14,6 +17,7 @@ import 'package:vayparpro/features/auth/presentation/bloc/auth_bloc.dart';
 final GetIt sl = GetIt.instance;
 
 void initDi() {
+  initLogger(level: kDebugMode ? Level.ALL : Level.OFF);
   sl.registerLazySingleton<FirebaseAuth>(() => FirebaseAuth.instance);
   sl.registerLazySingleton<FirebaseFirestore>(() => FirebaseFirestore.instance);
   sl.registerLazySingleton<FirebaseStorage>(() => FirebaseStorage.instance);
