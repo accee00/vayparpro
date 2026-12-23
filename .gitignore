@@ -47,3 +47,16 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 .agents/
+
+# Firebase / FlutterFire
+lib/firebase_options.dart
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist
+macos/Runner/GoogleService-Info.plist
+.firebase/
+.firebaserc
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+*-firebase-adminsdk-*.json
+serviceAccountKey.json

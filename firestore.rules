@@ -1,0 +1,260 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Target database: `vayparpro` (named Cloud Firestore database)
+    //
+    // Collection: users
+    // Document ID: {userId} (must match Firebase Auth UID)
+    // Written by: AuthRemoteDataSourceImpl (UserModel.toJson()) and
+    //             StoreSetupDatasourceImpl (atomic WriteBatch setting storeId)
+    // Fields:
+    //   - uid: string (required, immutable, 1..128 chars, must equal userId & request.auth.uid)
+    //   - name: string (required, 1..100 chars, non-empty after trim)
+    //   - email: string (required, immutable, valid email format, <= 254 chars,
+    //            must match request.auth.token.email when present on token)
+    //   - fcmToken: string | null (optional/nullable, when string: 1..1024 chars)
+    //   - storeId: string | null (optional/nullable, immutable once set to a non-null string;
+    //              when string: 1..128 chars, must equal userId & request.auth.uid)
+    //
+    // Collection: stores
+    // Document ID: {storeId} (must match owner's Firebase Auth UID)
+    // Written by: StoreSetupDatasourceImpl (StoreProfileModel.toJson())
+    // Fields:
+    //   - ownerId: string (required, immutable, 1..128 chars, must equal storeId & request.auth.uid)
+    //   - storeName: string (required, non-empty after trim, max 120 chars)
+    //   - businessType: string (required, enum: 'kirana' | 'medical' | 'apparel' | 'electronics' | 'bakery' | 'other')
+    //   - phone: string (required, 7..20 chars, trimmed length >= 7)
+    //   - address: string (required, non-empty after trim, max 300 chars)
+    //   - gstin: string (optional, empty allowed, max 20 chars)
+    //   - upiId: string (optional, empty allowed, max 100 chars)
+    //   - upiDisplayName: string (optional, empty allowed, max 120 chars)
+    //   - showLogoOnReceipt: bool (required)
+    //   - includeUpiOnReceipt: bool (required)
+    //   - receiptFooter: string (optional, empty allowed, max 200 chars)
+    //
+    // All other collections/paths are denied by default until explicitly modeled.
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request is from a signed-in user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the signed-in user owns the document path {userId}
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Ensure uid (when present) matches the authenticated user on create
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure uid cannot be changed on update
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // Validate required fields exist on the resulting document
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate the resulting document contains only allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Ensure immutable fields were not modified on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate email format and length (RFC 5321 max length = 254)
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() >= 3 &&
+        email.size() <= 254 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Ensure email matches the signed-in user's auth token email when present
+    function matchesAuthEmail(email) {
+      return !('email' in request.auth.token) ||
+        !(request.auth.token.email is string) ||
+        request.auth.token.email.size() == 0 ||
+        email.lower() == request.auth.token.email.lower();
+    }
+
+    // Validate an optional, nullable string field with length bounds
+    function isValidOptionalNullableString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is string &&
+         data[field].size() >= minLen &&
+         data[field].size() <= maxLen);
+    }
+
+    // Validate an optional string field with length bounds (empty allowed when minLen == 0)
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+        (data[field] is string &&
+         data[field].size() >= minLen &&
+         data[field].size() <= maxLen);
+    }
+
+    // Validate an optional, nullable storeId bound 1:1 to userId & request.auth.uid
+    function isValidOptionalNullableStoreId(data, userId) {
+      return !('storeId' in data) ||
+        data.storeId == null ||
+        (data.storeId is string &&
+         data.storeId.size() >= 1 &&
+         data.storeId.size() <= 128 &&
+         data.storeId == userId &&
+         data.storeId == request.auth.uid);
+    }
+
+    // Once storeId is set to a non-null string, prevent clearing, removing, or changing it
+    function isValidStoreIdTransition() {
+      return !('storeId' in resource.data) ||
+        resource.data.storeId == null ||
+        ('storeId' in request.resource.data &&
+         request.resource.data.storeId == resource.data.storeId);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    // Strict schema & value validator for users/{userId} (used in BOTH create & update)
+    function isValidUser(data, userId) {
+      return hasOnlyAllowedFields(['uid', 'name', 'email', 'fcmToken', 'storeId']) &&
+        hasRequiredFields(['uid', 'name', 'email']) &&
+        data.uid is string &&
+        data.uid.size() > 0 &&
+        data.uid.size() <= 128 &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        data.name is string &&
+        data.name.trim().size() >= 1 &&
+        data.name.size() <= 100 &&
+        isValidEmail(data.email) &&
+        matchesAuthEmail(data.email) &&
+        isValidOptionalNullableString(data, 'fcmToken', 1, 1024) &&
+        isValidOptionalNullableStoreId(data, userId);
+    }
+
+    // Strict schema & value validator for stores/{storeId} (used in BOTH create & update)
+    function isValidStore(data, storeId) {
+      return hasOnlyAllowedFields([
+          'ownerId',
+          'storeName',
+          'businessType',
+          'phone',
+          'address',
+          'gstin',
+          'upiId',
+          'upiDisplayName',
+          'showLogoOnReceipt',
+          'includeUpiOnReceipt',
+          'receiptFooter'
+        ]) &&
+        hasRequiredFields([
+          'ownerId',
+          'storeName',
+          'businessType',
+          'phone',
+          'address',
+          'showLogoOnReceipt',
+          'includeUpiOnReceipt'
+        ]) &&
+        data.ownerId is string &&
+        data.ownerId.size() >= 1 &&
+        data.ownerId.size() <= 128 &&
+        data.ownerId == storeId &&
+        data.ownerId == request.auth.uid &&
+        data.storeName is string &&
+        data.storeName.trim().size() >= 1 &&
+        data.storeName.size() <= 120 &&
+        data.businessType is string &&
+        data.businessType in ['kirana', 'medical', 'apparel', 'electronics', 'bakery', 'other'] &&
+        data.phone is string &&
+        data.phone.trim().size() >= 7 &&
+        data.phone.size() <= 20 &&
+        data.address is string &&
+        data.address.trim().size() >= 1 &&
+        data.address.size() <= 300 &&
+        isValidOptionalString(data, 'gstin', 0, 20) &&
+        isValidOptionalString(data, 'upiId', 0, 100) &&
+        isValidOptionalString(data, 'upiDisplayName', 0, 120) &&
+        data.showLogoOnReceipt is bool &&
+        data.includeUpiOnReceipt is bool &&
+        isValidOptionalString(data, 'receiptFooter', 0, 200);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // User profile documents (contains PII: email, name, fcmToken)
+    match /users/{userId} {
+      // Strictly owner-only single-document read; block collection listing
+      allow get: if isOwner(userId);
+      allow list: if false;
+
+      // Owner-only creation with strict schema and identity verification
+      allow create: if isOwner(userId) &&
+        uidUnchanged() &&
+        isValidUser(request.resource.data, userId);
+
+      // Owner-only update with strict schema validation, immutable uid/email, and locked storeId once set
+      allow update: if isOwner(userId) &&
+        uidNotModified() &&
+        areImmutableFieldsUnchanged(['uid', 'email']) &&
+        isValidStoreIdTransition() &&
+        isValidUser(request.resource.data, userId);
+
+      // Owner can delete only their own profile document
+      allow delete: if isOwner(userId);
+    }
+
+    // Store profile documents (contains PII/business details: phone, address, gstin, upiId)
+    match /stores/{storeId} {
+      // Strictly owner-only single-document read (works when doc does not yet exist); block listing
+      allow get: if isOwner(storeId);
+      allow list: if false;
+
+      // Owner-only creation with strict schema and ownership verification
+      allow create: if isOwner(storeId) &&
+        isValidStore(request.resource.data, storeId);
+
+      // Owner-only update with immutable ownerId and strict schema validation
+      allow update: if isOwner(storeId) &&
+        areImmutableFieldsUnchanged(['ownerId']) &&
+        isValidStore(request.resource.data, storeId);
+
+      // Owner can delete only their own store profile document
+      allow delete: if isOwner(storeId);
+    }
+
+    // ===============================================================
+    // Default Deny Catch-All
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

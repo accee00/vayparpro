@@ -1,0 +1,99 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/foundation.dart';
+import 'package:get_it/get_it.dart';
+import 'package:logging/logging.dart';
+import 'package:vayparpro/core/utils/custom_logger.dart';
+import 'package:vayparpro/features/auth/data/datasources/auth_remote_data_source.dart';
+import 'package:vayparpro/features/auth/data/repositories/auth_respository_impl.dart';
+import 'package:vayparpro/features/auth/domain/repositories/auth_repository.dart';
+import 'package:vayparpro/features/auth/domain/usecases/get_current_user_usecase.dart';
+import 'package:vayparpro/features/auth/domain/usecases/log_out_usecase.dart';
+import 'package:vayparpro/features/auth/domain/usecases/sign_in_usecase.dart';
+import 'package:vayparpro/features/auth/domain/usecases/sign_up_usecase.dart';
+import 'package:vayparpro/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:vayparpro/features/store_setup/data/datasources/store_setup_datasource.dart';
+import 'package:vayparpro/features/store_setup/data/repositories/store_setup_repository_impl.dart';
+import 'package:vayparpro/features/store_setup/domain/repositories/store_setup_repository.dart';
+import 'package:vayparpro/features/store_setup/domain/usecases/get_store_profile_usecase.dart';
+import 'package:vayparpro/features/store_setup/domain/usecases/set_store_profile_usecase.dart';
+import 'package:vayparpro/features/store_setup/presentation/bloc/store_setup_bloc.dart';
+
+final GetIt sl = GetIt.instance;
+
+void initDi() {
+  initLogger(level: kDebugMode ? Level.ALL : Level.OFF);
+  sl.registerLazySingleton<FirebaseAuth>(() => FirebaseAuth.instance);
+  sl.registerLazySingleton<FirebaseFirestore>(
+    () => FirebaseFirestore.instanceFor(
+      app: Firebase.app(),
+      databaseId: 'vayparpro',
+    ),
+  );
+  sl.registerLazySingleton<FirebaseStorage>(() => FirebaseStorage.instance);
+
+  _initAuth();
+  _initStoreSetup();
+}
+
+void _initAuth() {
+  sl
+    ..registerLazySingleton<AuthRemoteDataSource>(
+      () => AuthRemoteDataSourceImpl(
+        auth: sl<FirebaseAuth>(),
+        fireStore: sl<FirebaseFirestore>(),
+      ),
+    )
+    ..registerLazySingleton<AuthRepository>(
+      () => AuthRepositoryImpl(remoteDataSource: sl<AuthRemoteDataSource>()),
+    )
+    ..registerLazySingleton<SignUpUseCase>(
+      () => SignUpUseCase(sl<AuthRepository>()),
+    )
+    ..registerLazySingleton<SignInUseCase>(
+      () => SignInUseCase(sl<AuthRepository>()),
+    )
+    ..registerLazySingleton<LogOutUseCase>(
+      () => LogOutUseCase(sl<AuthRepository>()),
+    )
+    ..registerLazySingleton<GetCurrentUserUseCase>(
+      () => GetCurrentUserUseCase(sl<AuthRepository>()),
+    )
+    ..registerFactory<AuthBloc>(
+      () => AuthBloc(
+        signUpUseCase: sl<SignUpUseCase>(),
+        signInUseCase: sl<SignInUseCase>(),
+        logOutUseCase: sl<LogOutUseCase>(),
+        getCurrentUserUseCase: sl<GetCurrentUserUseCase>(),
+      ),
+    );
+}
+
+void _initStoreSetup() {
+  sl
+    ..registerLazySingleton<StoreSetupDatasource>(
+      () => StoreSetupDatasourceImpl(
+        auth: sl<FirebaseAuth>(),
+        fireStore: sl<FirebaseFirestore>(),
+      ),
+    )
+    ..registerLazySingleton<StoreSetupRepository>(
+      () => StoreSetupRepositoryImpl(
+        remoteDataSource: sl<StoreSetupDatasource>(),
+      ),
+    )
+    ..registerLazySingleton<SetStoreProfileUseCase>(
+      () => SetStoreProfileUseCase(sl<StoreSetupRepository>()),
+    )
+    ..registerLazySingleton<GetStoreProfileUseCase>(
+      () => GetStoreProfileUseCase(sl<StoreSetupRepository>()),
+    )
+    ..registerFactory<StoreBloc>(
+      () => StoreBloc(
+        setStoreProfileUseCase: sl<SetStoreProfileUseCase>(),
+        getStoreProfileUseCase: sl<GetStoreProfileUseCase>(),
+      ),
+    );
+}
