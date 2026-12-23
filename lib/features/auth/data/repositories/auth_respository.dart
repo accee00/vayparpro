@@ -64,6 +64,21 @@ class AuthRepositoryImpl implements AuthRepository {
     }
   }
 
+  @override
+  Stream<Either<Failure, UserEntity?>> getCurrentUser() async* {
+    try {
+      await for (final user in _remoteDataSource.getCurrentUser()) {
+        yield right(user);
+      }
+    } on FirebaseAuthException catch (e) {
+      yield left(_mapAuthException(e));
+    } on FirebaseException catch (e) {
+      yield left(_mapFirebaseException(e));
+    } catch (e) {
+      yield left(Failure('An unexpected error occurred: $e'));
+    }
+  }
+
   Failure _mapAuthException(FirebaseAuthException e) {
     return switch (e.code) {
       'email-already-in-use' => const Failure(

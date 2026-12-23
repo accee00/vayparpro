@@ -16,4 +16,6 @@ abstract interface class AuthRepository {
   });
 
   Future<Either<Failure, void>> logOut();
+
+  Stream<Either<Failure, UserEntity?>> getCurrentUser();
 }

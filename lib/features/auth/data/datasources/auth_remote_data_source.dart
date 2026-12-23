@@ -15,6 +15,8 @@ abstract interface class AuthRemoteDataSource {
   });
 
   Future<void> logOut();
+
+  Stream<UserModel?> getCurrentUser();
 }
 
 /// Quick note on why there's no `try/catch` here:
@@ -93,6 +95,26 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       );
     }
 
+    return _fetchOrFallbackUser(user, fallbackEmail: cleanEmail);
+  }
+
+  @override
+  Stream<UserModel?> getCurrentUser() {
+    return _auth.authStateChanges().asyncMap((user) async {
+      if (user == null) return null;
+      return _fetchOrFallbackUser(user);
+    });
+  }
+
+  @override
+  Future<void> logOut() {
+    return _auth.signOut();
+  }
+
+  Future<UserModel> _fetchOrFallbackUser(
+    User user, {
+    String fallbackEmail = '',
+  }) async {
     final doc = await _fireStore
         .collection(_usersCollection)
         .doc(user.uid)
@@ -105,12 +127,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     return UserModel(
       uid: user.uid,
       name: user.displayName ?? '',
-      email: user.email ?? cleanEmail,
+      email: user.email ?? fallbackEmail,
     );
-  }
-
-  @override
-  Future<void> logOut() {
-    return _auth.signOut();
   }
 }

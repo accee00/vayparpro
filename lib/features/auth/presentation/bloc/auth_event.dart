@@ -32,6 +32,10 @@ final class AuthSignInRequested extends AuthEvent {
   List<Object?> get props => [email, password];
 }
 
+final class AuthCheckRequested extends AuthEvent {
+  const AuthCheckRequested();
+}
+
 final class AuthLogOutRequested extends AuthEvent {
   const AuthLogOutRequested();
 }

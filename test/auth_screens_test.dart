@@ -8,6 +8,7 @@ import 'package:vayparpro/core/route/app_routes.dart';
 import 'package:vayparpro/core/theme/app_theme.dart';
 import 'package:vayparpro/features/auth/domain/entities/user_entity.dart';
 import 'package:vayparpro/features/auth/domain/repositories/auth_repository.dart';
+import 'package:vayparpro/features/auth/domain/usecases/get_current_user_usecase.dart';
 import 'package:vayparpro/features/auth/domain/usecases/log_out_usecase.dart';
 import 'package:vayparpro/features/auth/domain/usecases/sign_in_usecase.dart';
 import 'package:vayparpro/features/auth/domain/usecases/sign_up_usecase.dart';
@@ -15,12 +16,15 @@ import 'package:vayparpro/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:vayparpro/features/auth/presentation/screens/onboarding_screen.dart';
 import 'package:vayparpro/features/auth/presentation/screens/sign_in_screen.dart';
 import 'package:vayparpro/features/auth/presentation/screens/sign_up_screen.dart';
+import 'package:vayparpro/features/auth/presentation/screens/splash_screen.dart';
 import 'package:vayparpro/features/store_setup/presentation/screens/store_setup_screen.dart';
 
 class _FakeAuthRepository implements AuthRepository {
-  _FakeAuthRepository({this.failure});
+  _FakeAuthRepository({this.failure, this.sessionUser, this.sessionFailure});
 
   final Failure? failure;
+  final UserEntity? sessionUser;
+  final Failure? sessionFailure;
 
   @override
   Future<Either<Failure, UserEntity>> signUpWithEmailPassword({
@@ -46,18 +50,40 @@ class _FakeAuthRepository implements AuthRepository {
     if (failure != null) return left(failure!);
     return right(null);
   }
+
+  @override
+  Stream<Either<Failure, UserEntity?>> getCurrentUser() {
+    if (sessionFailure != null) return Stream.value(left(sessionFailure!));
+    return Stream.value(right(sessionUser));
+  }
 }
 
-Widget _app(String initial, {ThemeData? theme, Failure? authFailure}) {
-  final repo = _FakeAuthRepository(failure: authFailure);
+Widget _app(
+  String initial, {
+  ThemeData? theme,
+  Failure? authFailure,
+  UserEntity? sessionUser,
+  Failure? sessionFailure,
+  bool checkAuthOnStart = false,
+}) {
+  final repo = _FakeAuthRepository(
+    failure: authFailure,
+    sessionUser: sessionUser,
+    sessionFailure: sessionFailure,
+  );
   final bloc = AuthBloc(
     signUpUseCase: SignUpUseCase(repo),
     signInUseCase: SignInUseCase(repo),
     logOutUseCase: LogOutUseCase(repo),
+    getCurrentUserUseCase: GetCurrentUserUseCase(repo),
   );
+  if (checkAuthOnStart) {
+    bloc.add(const AuthCheckRequested());
+  }
   final router = GoRouter(
     initialLocation: initial,
     routes: [
+      GoRoute(path: AppRoutes.splash, builder: (_, _) => const SplashScreen()),
       GoRoute(
         path: AppRoutes.onboarding,
         builder: (_, _) => const OnboardingScreen(),
@@ -80,6 +106,53 @@ Widget _app(String initial, {ThemeData? theme, Failure? authFailure}) {
 }
 
 void main() {
+  testWidgets('splash routes authenticated user straight to store setup', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        AppRoutes.splash,
+        checkAuthOnStart: true,
+        sessionUser: const UserEntity(
+          uid: 'uid-1',
+          name: 'Rajesh',
+          email: 'owner@store.com',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(StoreSetupScreen), findsOneWidget);
+  });
+
+  testWidgets('splash routes signed-out user to onboarding', (tester) async {
+    await tester.pumpWidget(
+      _app(AppRoutes.splash, checkAuthOnStart: true),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(OnboardingScreen), findsOneWidget);
+  });
+
+  testWidgets('splash shows snackbar and falls back to onboarding on failure', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        AppRoutes.splash,
+        checkAuthOnStart: true,
+        sessionFailure: const Failure(
+          'No internet connection.',
+          errorType: ErrorType.network,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(OnboardingScreen), findsOneWidget);
+    expect(find.text('No internet connection.'), findsOneWidget);
+  });
+
   testWidgets('onboarding advances through all slides on phone viewport', (
     tester,
   ) async {
