@@ -17,6 +17,7 @@ import 'package:vayparpro/features/auth/presentation/screens/onboarding_screen.d
 import 'package:vayparpro/features/auth/presentation/screens/sign_in_screen.dart';
 import 'package:vayparpro/features/auth/presentation/screens/sign_up_screen.dart';
 import 'package:vayparpro/features/auth/presentation/screens/splash_screen.dart';
+import 'package:vayparpro/features/home/presentation/screens/home_screen.dart';
 import 'package:vayparpro/features/store_setup/presentation/screens/store_setup_screen.dart';
 
 class _FakeAuthRepository implements AuthRepository {
@@ -94,6 +95,7 @@ Widget _app(
         path: AppRoutes.storeSetup,
         builder: (_, _) => const StoreSetupScreen(),
       ),
+      GoRoute(path: AppRoutes.home, builder: (_, _) => const HomeScreen()),
     ],
   );
   return BlocProvider<AuthBloc>(
@@ -106,7 +108,27 @@ Widget _app(
 }
 
 void main() {
-  testWidgets('splash routes authenticated user straight to store setup', (
+  testWidgets(
+    'splash routes authenticated user without store to store setup',
+    (tester) async {
+      await tester.pumpWidget(
+        _app(
+          AppRoutes.splash,
+          checkAuthOnStart: true,
+          sessionUser: const UserEntity(
+            uid: 'uid-1',
+            name: 'Rajesh',
+            email: 'owner@store.com',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(StoreSetupScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets('splash routes authenticated user with store to home', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -117,12 +139,13 @@ void main() {
           uid: 'uid-1',
           name: 'Rajesh',
           email: 'owner@store.com',
+          storeId: 'uid-1',
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(StoreSetupScreen), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
   });
 
   testWidgets('splash routes signed-out user to onboarding', (tester) async {

@@ -36,7 +36,8 @@ class _SplashScreenState extends State<SplashScreen> {
     switch (state.status) {
       case AuthStatus.authenticated:
         _navigated = true;
-        context.go(AppRoutes.storeSetup);
+        final hasStore = state.user?.hasStore ?? false;
+        context.go(hasStore ? AppRoutes.home : AppRoutes.storeSetup);
       case AuthStatus.unauthenticated:
         _navigated = true;
         context.go(AppRoutes.onboarding);

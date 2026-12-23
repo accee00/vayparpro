@@ -1,3 +1,5 @@
+import 'package:equatable/equatable.dart';
+
 /// Supported retail business categories for a store profile.
 enum BusinessType {
   kirana('Kirana'),
@@ -20,8 +22,9 @@ enum BusinessType {
 }
 
 /// Store details and receipt preferences configured during store setup.
-class StoreProfile {
+class StoreProfile extends Equatable {
   const StoreProfile({
+    this.ownerId = '',
     this.storeName = '',
     this.businessType = BusinessType.kirana,
     this.phone = '',
@@ -36,6 +39,7 @@ class StoreProfile {
 
   static const String currencySymbol = '₹';
 
+  final String ownerId;
   final String storeName;
   final BusinessType businessType;
   final String phone;
@@ -69,6 +73,7 @@ class StoreProfile {
       : storeName.trim();
 
   StoreProfile copyWith({
+    String? ownerId,
     String? storeName,
     BusinessType? businessType,
     String? phone,
@@ -81,6 +86,7 @@ class StoreProfile {
     String? receiptFooter,
   }) {
     return StoreProfile(
+      ownerId: ownerId ?? this.ownerId,
       storeName: storeName ?? this.storeName,
       businessType: businessType ?? this.businessType,
       phone: phone ?? this.phone,
@@ -93,4 +99,19 @@ class StoreProfile {
       receiptFooter: receiptFooter ?? this.receiptFooter,
     );
   }
+
+  @override
+  List<Object?> get props => [
+    ownerId,
+    storeName,
+    businessType,
+    phone,
+    address,
+    gstin,
+    upiId,
+    upiDisplayName,
+    showLogoOnReceipt,
+    includeUpiOnReceipt,
+    receiptFooter,
+  ];
 }

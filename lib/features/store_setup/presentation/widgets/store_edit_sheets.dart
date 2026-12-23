@@ -5,7 +5,7 @@ import 'package:vayparpro/core/utils/validators.dart';
 import 'package:vayparpro/features/auth/presentation/widgets/auth_primary_button.dart';
 import 'package:vayparpro/core/widgets/app_text_field.dart';
 
-import '../../domain/models/store_profile.dart';
+import '../../domain/entities/store_profile.dart';
 import 'store_receipt_preview.dart';
 
 /// Shared sharp sheet container lifting cleanly above the software keyboard.

@@ -5,7 +5,7 @@ import 'package:vayparpro/core/utils/app_snackbar.dart';
 import 'package:vayparpro/core/utils/validators.dart';
 import 'package:vayparpro/features/auth/presentation/widgets/auth_primary_button.dart';
 
-import '../../domain/models/store_profile.dart';
+import '../../domain/entities/store_profile.dart';
 import '../widgets/store_edit_sheets.dart';
 import '../widgets/store_identity_card.dart';
 import '../widgets/store_receipt_preview.dart';

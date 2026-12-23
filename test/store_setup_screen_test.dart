@@ -1,15 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vayparpro/core/theme/app_theme.dart';
-import 'package:vayparpro/features/store_setup/domain/models/store_profile.dart';
+import 'package:vayparpro/features/store_setup/domain/entities/store_profile.dart';
 import 'package:vayparpro/features/store_setup/presentation/screens/store_settings_screen.dart';
 import 'package:vayparpro/features/store_setup/presentation/screens/store_setup_screen.dart';
 
 Widget _wrap(Widget child, {ThemeData? theme}) {
-  return MaterialApp(
-    theme: theme ?? AppTheme.lightTheme,
-    home: child,
-  );
+  return MaterialApp(theme: theme ?? AppTheme.lightTheme, home: child);
 }
 
 void main() {

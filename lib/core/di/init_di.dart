@@ -14,6 +14,11 @@ import 'package:vayparpro/features/auth/domain/usecases/log_out_usecase.dart';
 import 'package:vayparpro/features/auth/domain/usecases/sign_in_usecase.dart';
 import 'package:vayparpro/features/auth/domain/usecases/sign_up_usecase.dart';
 import 'package:vayparpro/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:vayparpro/features/store_setup/data/datasources/store_setup_datasource.dart';
+import 'package:vayparpro/features/store_setup/data/repositories/store_setup_repository_impl.dart';
+import 'package:vayparpro/features/store_setup/domain/repositories/store_setup_repository.dart';
+import 'package:vayparpro/features/store_setup/domain/usecases/get_store_profile_usecase.dart';
+import 'package:vayparpro/features/store_setup/domain/usecases/set_store_profile_usecase.dart';
 
 final GetIt sl = GetIt.instance;
 
@@ -29,6 +34,7 @@ void initDi() {
   sl.registerLazySingleton<FirebaseStorage>(() => FirebaseStorage.instance);
 
   _initAuth();
+  _initStoreSetup();
 }
 
 void _initAuth() {
@@ -61,5 +67,26 @@ void _initAuth() {
         logOutUseCase: sl<LogOutUseCase>(),
         getCurrentUserUseCase: sl<GetCurrentUserUseCase>(),
       ),
+    );
+}
+
+void _initStoreSetup() {
+  sl
+    ..registerLazySingleton<StoreSetupDatasource>(
+      () => StoreSetupDatasourceImpl(
+        auth: sl<FirebaseAuth>(),
+        fireStore: sl<FirebaseFirestore>(),
+      ),
+    )
+    ..registerLazySingleton<StoreSetupRepository>(
+      () => StoreSetupRepositoryImpl(
+        remoteDataSource: sl<StoreSetupDatasource>(),
+      ),
+    )
+    ..registerLazySingleton<SetStoreProfileUseCase>(
+      () => SetStoreProfileUseCase(sl<StoreSetupRepository>()),
+    )
+    ..registerLazySingleton<GetStoreProfileUseCase>(
+      () => GetStoreProfileUseCase(sl<StoreSetupRepository>()),
     );
 }

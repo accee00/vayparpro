@@ -9,7 +9,7 @@ import 'package:vayparpro/features/auth/presentation/widgets/auth_primary_button
 import 'package:vayparpro/features/auth/presentation/widgets/brand_mark.dart';
 import 'package:vayparpro/features/auth/presentation/widgets/dot_grid_painter.dart';
 
-import '../../domain/models/store_profile.dart';
+import '../../domain/entities/store_profile.dart';
 import '../widgets/store_receipt_preview.dart';
 import '../widgets/store_setup_stage.dart';
 

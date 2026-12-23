@@ -64,7 +64,8 @@ class _SignInScreenState extends State<SignInScreen> {
       buildWhen: (prev, curr) => prev.status != curr.status,
       listener: (context, state) {
         if (state.status == AuthStatus.authenticated) {
-          context.go(AppRoutes.storeSetup);
+          final hasStore = state.user?.hasStore ?? false;
+          context.go(hasStore ? AppRoutes.home : AppRoutes.storeSetup);
         } else if (state.status == AuthStatus.failure &&
             state.errorMessage != null) {
           showAppSnackBar(

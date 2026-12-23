@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vayparpro/core/extension/context_extension.dart';
 import 'package:vayparpro/core/theme/app_radius.dart';
 
-import '../../domain/models/store_profile.dart';
+import '../../domain/entities/store_profile.dart';
 
 /// Bold high-contrast Mono-Vivid business identity card showing live initials.
 class StoreIdentityCard extends StatelessWidget {

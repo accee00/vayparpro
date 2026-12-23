@@ -58,7 +58,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
     return BlocConsumer<AuthBloc, AuthState>(
       listener: (context, state) {
         if (state.status == AuthStatus.authenticated) {
-          context.go(AppRoutes.storeSetup);
+          final hasStore = state.user?.hasStore ?? false;
+          context.go(hasStore ? AppRoutes.home : AppRoutes.storeSetup);
         } else if (state.status == AuthStatus.failure &&
             state.errorMessage != null) {
           showAppSnackBar(

@@ -1,3 +1,71 @@
-abstract interface class StoreSetupDatasource {}
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:vayparpro/features/store_setup/data/models/store_profile_model.dart';
 
-class StoreSetupDatasourceImpl implements StoreSetupDatasource {}
+abstract interface class StoreSetupDatasource {
+  Future<StoreProfileModel> setStoreProfile(StoreProfileModel storeProfile);
+
+  Future<StoreProfileModel?> getStoreProfile(String ownerId);
+}
+
+class StoreSetupDatasourceImpl implements StoreSetupDatasource {
+  StoreSetupDatasourceImpl({required this._auth, required this._fireStore});
+
+  final FirebaseAuth _auth;
+  final FirebaseFirestore _fireStore;
+
+  static const String _storesCollection = 'stores';
+  static const String _usersCollection = 'users';
+
+  @override
+  Future<StoreProfileModel> setStoreProfile(
+    StoreProfileModel storeProfile,
+  ) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw FirebaseAuthException(
+        code: 'unauthenticated',
+        message: 'You must be signed in to save store details.',
+      );
+    }
+
+    final model = storeProfile.copyWith(
+      ownerId: user.uid,
+      storeName: storeProfile.storeName.trim(),
+      phone: storeProfile.phone.trim(),
+      address: storeProfile.address.trim(),
+      gstin: storeProfile.gstin.trim().toUpperCase(),
+      upiId: storeProfile.upiId.trim(),
+      upiDisplayName: storeProfile.upiDisplayName.trim(),
+      receiptFooter: storeProfile.receiptFooter.trim(),
+    );
+
+    final batch = _fireStore.batch();
+    batch.set(
+      _fireStore.collection(_storesCollection).doc(user.uid),
+      model.toJson(),
+      SetOptions(merge: true),
+    );
+    batch.update(_fireStore.collection(_usersCollection).doc(user.uid), {
+      'storeId': user.uid,
+    });
+    await batch.commit();
+
+    return model;
+  }
+
+  @override
+  Future<StoreProfileModel?> getStoreProfile(String ownerId) async {
+    final doc = await _fireStore
+        .collection(_storesCollection)
+        .doc(ownerId)
+        .get();
+    final data = doc.data();
+    if (!doc.exists || data == null) return null;
+
+    return StoreProfileModel.fromJson({
+      ...data,
+      'ownerId': data['ownerId'] ?? ownerId,
+    });
+  }
+}

@@ -3,7 +3,7 @@ import 'package:vayparpro/core/extension/context_extension.dart';
 import 'package:vayparpro/core/theme/app_colors.dart';
 import 'package:vayparpro/core/theme/app_radius.dart';
 
-import '../../domain/models/store_profile.dart';
+import '../../domain/entities/store_profile.dart';
 
 /// Clean standalone thermal receipt preview with perforated bottom edge.
 class StoreReceiptPreview extends StatelessWidget {

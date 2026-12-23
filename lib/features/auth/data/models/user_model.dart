@@ -6,6 +6,7 @@ class UserModel extends UserEntity {
     required super.name,
     required super.uid,
     super.fcmToken,
+    super.storeId,
   });
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
@@ -14,10 +15,17 @@ class UserModel extends UserEntity {
       name: json['name']?.toString() ?? '',
       uid: json['uid']?.toString() ?? '',
       fcmToken: json['fcmToken']?.toString(),
+      storeId: json['storeId']?.toString(),
     );
   }
 
   Map<String, dynamic> toJson() {
-    return {'email': email, 'name': name, 'uid': uid, 'fcmToken': fcmToken};
+    return {
+      'email': email,
+      'name': name,
+      'uid': uid,
+      'fcmToken': fcmToken,
+      'storeId': storeId,
+    };
   }
 }
