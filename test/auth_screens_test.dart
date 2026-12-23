@@ -18,6 +18,11 @@ import 'package:vayparpro/features/auth/presentation/screens/sign_in_screen.dart
 import 'package:vayparpro/features/auth/presentation/screens/sign_up_screen.dart';
 import 'package:vayparpro/features/auth/presentation/screens/splash_screen.dart';
 import 'package:vayparpro/features/home/presentation/screens/home_screen.dart';
+import 'package:vayparpro/features/store_setup/domain/entities/store_profile.dart';
+import 'package:vayparpro/features/store_setup/domain/repositories/store_setup_repository.dart';
+import 'package:vayparpro/features/store_setup/domain/usecases/get_store_profile_usecase.dart';
+import 'package:vayparpro/features/store_setup/domain/usecases/set_store_profile_usecase.dart';
+import 'package:vayparpro/features/store_setup/presentation/bloc/store_setup_bloc.dart';
 import 'package:vayparpro/features/store_setup/presentation/screens/store_setup_screen.dart';
 
 class _FakeAuthRepository implements AuthRepository {
@@ -59,6 +64,16 @@ class _FakeAuthRepository implements AuthRepository {
   }
 }
 
+class _FakeStoreSetupRepository implements StoreSetupRepository {
+  @override
+  Future<Either<Failure, StoreProfile>> setStoreProfile(
+    StoreProfile storeProfile,
+  ) async => right(storeProfile);
+
+  @override
+  Future<Either<Failure, StoreProfile?>> getStoreProfile() async => right(null);
+}
+
 Widget _app(
   String initial, {
   ThemeData? theme,
@@ -98,8 +113,16 @@ Widget _app(
       GoRoute(path: AppRoutes.home, builder: (_, _) => const HomeScreen()),
     ],
   );
-  return BlocProvider<AuthBloc>(
-    create: (_) => bloc,
+  final storeRepo = _FakeStoreSetupRepository();
+  final storeBloc = StoreBloc(
+    setStoreProfileUseCase: SetStoreProfileUseCase(storeRepo),
+    getStoreProfileUseCase: GetStoreProfileUseCase(storeRepo),
+  );
+  return MultiBlocProvider(
+    providers: [
+      BlocProvider<AuthBloc>(create: (_) => bloc),
+      BlocProvider<StoreBloc>(create: (_) => storeBloc),
+    ],
     child: MaterialApp.router(
       theme: theme ?? AppTheme.lightTheme,
       routerConfig: router,

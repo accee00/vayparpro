@@ -19,6 +19,7 @@ import 'package:vayparpro/features/store_setup/data/repositories/store_setup_rep
 import 'package:vayparpro/features/store_setup/domain/repositories/store_setup_repository.dart';
 import 'package:vayparpro/features/store_setup/domain/usecases/get_store_profile_usecase.dart';
 import 'package:vayparpro/features/store_setup/domain/usecases/set_store_profile_usecase.dart';
+import 'package:vayparpro/features/store_setup/presentation/bloc/store_setup_bloc.dart';
 
 final GetIt sl = GetIt.instance;
 
@@ -88,5 +89,11 @@ void _initStoreSetup() {
     )
     ..registerLazySingleton<GetStoreProfileUseCase>(
       () => GetStoreProfileUseCase(sl<StoreSetupRepository>()),
+    )
+    ..registerFactory<StoreBloc>(
+      () => StoreBloc(
+        setStoreProfileUseCase: sl<SetStoreProfileUseCase>(),
+        getStoreProfileUseCase: sl<GetStoreProfileUseCase>(),
+      ),
     );
 }

@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:vayparpro/core/constants/firestore_collections.dart';
 import 'package:vayparpro/features/auth/data/models/user_model.dart';
 
 abstract interface class AuthRemoteDataSource {
@@ -37,8 +38,6 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   final FirebaseFirestore _fireStore;
   AuthRemoteDataSourceImpl({required this._auth, required this._fireStore});
 
-  static const String _usersCollection = 'users';
-
   @override
   Future<UserModel> signUpWithEmailPassword({
     required String name,
@@ -69,7 +68,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     );
 
     await _fireStore
-        .collection(_usersCollection)
+        .collection(FirestoreCollections.users)
         .doc(user.uid)
         .set(userModel.toJson());
 
@@ -116,7 +115,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     String fallbackEmail = '',
   }) async {
     final doc = await _fireStore
-        .collection(_usersCollection)
+        .collection(FirestoreCollections.users)
         .doc(user.uid)
         .get();
     final data = doc.data();

@@ -53,14 +53,26 @@ class StoreSetupRepositoryImpl implements StoreSetupRepository {
   }
 
   @override
-  Future<Either<Failure, StoreProfile?>> getStoreProfile(String ownerId) async {
-    logInfo('[getStoreProfile] → request: ownerId=$ownerId');
+  Future<Either<Failure, StoreProfile?>> getStoreProfile() async {
+    logInfo('[getStoreProfile] → request');
     try {
-      final profile = await _remoteDataSource.getStoreProfile(ownerId);
+      final profile = await _remoteDataSource.getStoreProfile();
       logInfo(
         '[getStoreProfile] ← response: ${profile == null ? 'null' : 'storeName=${profile.storeName}'}',
       );
       return right(profile);
+    } on FirebaseAuthException catch (e, st) {
+      logError(
+        '[getStoreProfile] FirebaseAuthException(${e.code}): ${e.message}',
+        e,
+        st,
+      );
+      return left(
+        const Failure(
+          'Please sign in again to load your store details.',
+          errorType: ErrorType.auth,
+        ),
+      );
     } on FirebaseException catch (e, st) {
       logError(
         '[getStoreProfile] FirebaseException(${e.code}): ${e.message}',

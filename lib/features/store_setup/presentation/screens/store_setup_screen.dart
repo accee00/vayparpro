@@ -1,5 +1,8 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vayparpro/core/extension/context_extension.dart';
+import 'package:vayparpro/core/route/app_routes.dart';
 import 'package:vayparpro/core/theme/app_colors.dart';
 import 'package:vayparpro/core/theme/app_radius.dart';
 import 'package:vayparpro/core/utils/app_snackbar.dart';
@@ -10,6 +13,7 @@ import 'package:vayparpro/features/auth/presentation/widgets/brand_mark.dart';
 import 'package:vayparpro/features/auth/presentation/widgets/dot_grid_painter.dart';
 
 import '../../domain/entities/store_profile.dart';
+import '../bloc/store_setup_bloc.dart';
 import '../widgets/store_receipt_preview.dart';
 import '../widgets/store_setup_stage.dart';
 
@@ -46,6 +50,7 @@ class _StoreSetupScreenState extends State<StoreSetupScreen> {
 
   late StoreProfile _profile;
   int _step = 0;
+  bool _submitted = false;
 
   @override
   void initState() {
@@ -127,8 +132,8 @@ class _StoreSetupScreenState extends State<StoreSetupScreen> {
       widget.onComplete!(_profile);
       return;
     }
-    // TODO(store-setup): persist StoreProfile to local cache & Firestore.
-    showAppSnackBar(context, 'Store setup complete');
+    _submitted = true;
+    context.read<StoreBloc>().add(SetupStoreProfile(_profile));
   }
 
   void _selectBusinessType(BusinessType type) {
@@ -140,74 +145,103 @@ class _StoreSetupScreenState extends State<StoreSetupScreen> {
   Widget build(BuildContext context) {
     final activeAccent = _accentForStep(context, _step);
 
-    return Scaffold(
-      backgroundColor: context.colors.stage,
-      body: StoreSetupStage(
-        accentColor: activeAccent,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final isWide = constraints.maxWidth >= _tabletBreakpoint;
-            final maxWidth = isWide ? 940.0 : _mobileMaxWidth;
+    return BlocConsumer<StoreBloc, StoreSetupState>(
+      listenWhen: (prev, curr) => prev.status != curr.status,
+      buildWhen: (prev, curr) => prev.isLoading != curr.isLoading,
+      listener: (context, state) {
+        if (!_submitted) return;
+        if (state.status == StoreSetupStatus.success) {
+          _submitted = false;
+          showAppSnackBar(context, 'Store setup complete');
+          context.go(AppRoutes.home);
+        } else if (state.status == StoreSetupStatus.failure &&
+            state.errorMessage != null) {
+          _submitted = false;
+          showAppSnackBar(
+            context,
+            state.errorMessage!,
+            type: SnackBarType.failure,
+          );
+        }
+      },
+      builder: (context, state) {
+        final isLoading = state.isLoading;
 
-            return Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: maxWidth),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildTopBar(context, activeAccent: activeAccent),
-                    _buildProgressRail(context, activeAccent: activeAccent),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        controller: _scrollController,
-                        physics: const BouncingScrollPhysics(),
-                        keyboardDismissBehavior:
-                            ScrollViewKeyboardDismissBehavior.onDrag,
-                        padding: EdgeInsets.fromLTRB(
-                          isWide ? 24 : 16,
-                          12,
-                          isWide ? 24 : 16,
-                          24,
-                        ),
-                        child: isWide
-                            ? Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    child: _buildStepSwitcher(
-                                      context,
-                                      activeAccent: activeAccent,
-                                      showReceiptInline: false,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 28),
-                                  SizedBox(
-                                    width: 356,
-                                    child: PreviewShowcaseFrame(
-                                      label: 'LIVE PREVIEW',
-                                      accentColor: activeAccent,
-                                      child: StoreReceiptPreview(
-                                        profile: _profile,
+        return Scaffold(
+          backgroundColor: context.colors.stage,
+          body: StoreSetupStage(
+            accentColor: activeAccent,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isWide = constraints.maxWidth >= _tabletBreakpoint;
+                final maxWidth = isWide ? 940.0 : _mobileMaxWidth;
+
+                return Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: maxWidth),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildTopBar(context, activeAccent: activeAccent),
+                        _buildProgressRail(context, activeAccent: activeAccent),
+                        Expanded(
+                          child: SingleChildScrollView(
+                            controller: _scrollController,
+                            physics: const BouncingScrollPhysics(),
+                            keyboardDismissBehavior:
+                                ScrollViewKeyboardDismissBehavior.onDrag,
+                            padding: EdgeInsets.fromLTRB(
+                              isWide ? 24 : 16,
+                              12,
+                              isWide ? 24 : 16,
+                              24,
+                            ),
+                            child: isWide
+                                ? Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(
+                                        child: _buildStepSwitcher(
+                                          context,
+                                          activeAccent: activeAccent,
+                                          showReceiptInline: false,
+                                        ),
                                       ),
-                                    ),
+                                      const SizedBox(width: 28),
+                                      SizedBox(
+                                        width: 356,
+                                        child: PreviewShowcaseFrame(
+                                          label: 'LIVE PREVIEW',
+                                          accentColor: activeAccent,
+                                          child: StoreReceiptPreview(
+                                            profile: _profile,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                : _buildStepSwitcher(
+                                    context,
+                                    activeAccent: activeAccent,
+                                    showReceiptInline: true,
                                   ),
-                                ],
-                              )
-                            : _buildStepSwitcher(
-                                context,
-                                activeAccent: activeAccent,
-                                showReceiptInline: true,
-                              ),
-                      ),
+                          ),
+                        ),
+                        _buildBottomDock(
+                          context,
+                          isWide: isWide,
+                          isLoading: isLoading,
+                        ),
+                      ],
                     ),
-                    _buildBottomDock(context, isWide: isWide),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-      ),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -573,7 +607,11 @@ class _StoreSetupScreenState extends State<StoreSetupScreen> {
     );
   }
 
-  Widget _buildBottomDock(BuildContext context, {required bool isWide}) {
+  Widget _buildBottomDock(
+    BuildContext context, {
+    required bool isWide,
+    required bool isLoading,
+  }) {
     final c = context.colors;
     final isLast = _step == _stepCount - 1;
 
@@ -608,6 +646,7 @@ class _StoreSetupScreenState extends State<StoreSetupScreen> {
             child: AuthPrimaryButton(
               label: isLast ? 'Start billing' : 'Continue',
               onPressed: _onContinue,
+              isLoading: isLast && isLoading,
               trailingIcon: isLast
                   ? Icons.check_rounded
                   : Icons.arrow_forward_rounded,

@@ -9,6 +9,11 @@ import 'package:vayparpro/features/auth/domain/usecases/log_out_usecase.dart';
 import 'package:vayparpro/features/auth/domain/usecases/sign_in_usecase.dart';
 import 'package:vayparpro/features/auth/domain/usecases/sign_up_usecase.dart';
 import 'package:vayparpro/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:vayparpro/features/store_setup/domain/entities/store_profile.dart';
+import 'package:vayparpro/features/store_setup/domain/repositories/store_setup_repository.dart';
+import 'package:vayparpro/features/store_setup/domain/usecases/get_store_profile_usecase.dart';
+import 'package:vayparpro/features/store_setup/domain/usecases/set_store_profile_usecase.dart';
+import 'package:vayparpro/features/store_setup/presentation/bloc/store_setup_bloc.dart';
 import 'package:vayparpro/main.dart';
 
 class _SignedOutAuthRepository implements AuthRepository {
@@ -33,17 +38,35 @@ class _SignedOutAuthRepository implements AuthRepository {
   }) async => left(const Failure('Not implemented'));
 }
 
+class _FakeStoreSetupRepository implements StoreSetupRepository {
+  @override
+  Future<Either<Failure, StoreProfile>> setStoreProfile(
+    StoreProfile storeProfile,
+  ) async => right(storeProfile);
+
+  @override
+  Future<Either<Failure, StoreProfile?>> getStoreProfile() async => right(null);
+}
+
 void main() {
   setUp(() {
     final repo = _SignedOutAuthRepository();
-    sl.registerFactory<AuthBloc>(
-      () => AuthBloc(
-        signUpUseCase: SignUpUseCase(repo),
-        signInUseCase: SignInUseCase(repo),
-        logOutUseCase: LogOutUseCase(repo),
-        getCurrentUserUseCase: GetCurrentUserUseCase(repo),
-      ),
-    );
+    final storeRepo = _FakeStoreSetupRepository();
+    sl
+      ..registerFactory<AuthBloc>(
+        () => AuthBloc(
+          signUpUseCase: SignUpUseCase(repo),
+          signInUseCase: SignInUseCase(repo),
+          logOutUseCase: LogOutUseCase(repo),
+          getCurrentUserUseCase: GetCurrentUserUseCase(repo),
+        ),
+      )
+      ..registerFactory<StoreBloc>(
+        () => StoreBloc(
+          setStoreProfileUseCase: SetStoreProfileUseCase(storeRepo),
+          getStoreProfileUseCase: GetStoreProfileUseCase(storeRepo),
+        ),
+      );
   });
 
   tearDown(() => sl.reset());

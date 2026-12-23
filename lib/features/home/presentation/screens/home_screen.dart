@@ -5,10 +5,22 @@ import 'package:vayparpro/core/extension/context_extension.dart';
 import 'package:vayparpro/core/route/app_routes.dart';
 import 'package:vayparpro/core/utils/app_snackbar.dart';
 import 'package:vayparpro/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:vayparpro/features/store_setup/presentation/bloc/store_setup_bloc.dart';
 
 /// Placeholder home screen reached once the signed-in user has a store.
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    context.read<StoreBloc>().add(const GetCurrentStoreProfile());
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -42,12 +54,20 @@ class HomeScreen extends StatelessWidget {
           ],
         ),
         body: Center(
-          child: Text(
-            'Home',
-            style: context.textTheme.headlineSmall?.copyWith(
-              color: c.textPrimary,
-              fontWeight: FontWeight.w700,
-            ),
+          child: BlocBuilder<StoreBloc, StoreSetupState>(
+            builder: (context, state) {
+              if (state.isLoading) {
+                return const CircularProgressIndicator();
+              }
+              final storeName = state.profile?.storeName.trim() ?? '';
+              return Text(
+                storeName.isEmpty ? 'Home' : storeName,
+                style: context.textTheme.headlineSmall?.copyWith(
+                  color: c.textPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
+              );
+            },
           ),
         ),
       ),

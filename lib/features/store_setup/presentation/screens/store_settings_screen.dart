@@ -1,3 +1,4 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vayparpro/core/extension/context_extension.dart';
 import 'package:vayparpro/core/theme/app_radius.dart';
@@ -6,6 +7,7 @@ import 'package:vayparpro/core/utils/validators.dart';
 import 'package:vayparpro/features/auth/presentation/widgets/auth_primary_button.dart';
 
 import '../../domain/entities/store_profile.dart';
+import '../bloc/store_setup_bloc.dart';
 import '../widgets/store_edit_sheets.dart';
 import '../widgets/store_identity_card.dart';
 import '../widgets/store_receipt_preview.dart';
@@ -33,6 +35,7 @@ class _StoreSettingsScreenState extends State<StoreSettingsScreen> {
   static const int _totalEssential = 3;
 
   late StoreProfile _profile;
+  bool _submitted = false;
 
   @override
   void initState() {
@@ -173,73 +176,102 @@ class _StoreSettingsScreenState extends State<StoreSettingsScreen> {
       widget.onSave!(_profile);
       return;
     }
-    // TODO(store-setup): persist StoreProfile to local cache & Firestore.
-    if (!mounted) return;
-    showAppSnackBar(context, 'Store settings saved');
+    _submitted = true;
+    context.read<StoreBloc>().add(UpdateStoreProfile(_profile));
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
 
-    return Scaffold(
-      backgroundColor: c.bg,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final isWide = constraints.maxWidth >= _tabletBreakpoint;
-            final maxWidth = isWide ? 940.0 : _mobileMaxWidth;
+    return BlocConsumer<StoreBloc, StoreSetupState>(
+      listenWhen: (prev, curr) => prev.status != curr.status,
+      buildWhen: (prev, curr) => prev.isLoading != curr.isLoading,
+      listener: (context, state) {
+        if (!_submitted) return;
+        if (state.status == StoreSetupStatus.success) {
+          _submitted = false;
+          showAppSnackBar(context, 'Store settings saved');
+        } else if (state.status == StoreSetupStatus.failure &&
+            state.errorMessage != null) {
+          _submitted = false;
+          showAppSnackBar(
+            context,
+            state.errorMessage!,
+            type: SnackBarType.failure,
+          );
+        }
+      },
+      builder: (context, state) {
+        final isLoading = state.isLoading;
 
-            return Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: maxWidth),
-                child: Column(
-                  children: [
-                    _buildTopBar(context, showPreviewAction: !isWide),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        physics: const BouncingScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-                        child: isWide
-                            ? Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(child: _buildProfileBody(context)),
-                                  const SizedBox(width: 28),
-                                  SizedBox(
-                                    width: 340,
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          'LIVE RECEIPT PREVIEW',
-                                          style: context.textTheme.labelSmall
-                                              ?.copyWith(
-                                                color: c.textTertiary,
-                                                fontWeight: FontWeight.w700,
-                                                letterSpacing: 0.8,
-                                                fontSize: 10.5,
-                                              ),
+        return Scaffold(
+          backgroundColor: c.bg,
+          body: SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isWide = constraints.maxWidth >= _tabletBreakpoint;
+                final maxWidth = isWide ? 940.0 : _mobileMaxWidth;
+
+                return Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: maxWidth),
+                    child: Column(
+                      children: [
+                        _buildTopBar(context, showPreviewAction: !isWide),
+                        Expanded(
+                          child: SingleChildScrollView(
+                            physics: const BouncingScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                            child: isWide
+                                ? Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(
+                                        child: _buildProfileBody(context),
+                                      ),
+                                      const SizedBox(width: 28),
+                                      SizedBox(
+                                        width: 340,
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'LIVE RECEIPT PREVIEW',
+                                              style: context
+                                                  .textTheme
+                                                  .labelSmall
+                                                  ?.copyWith(
+                                                    color: c.textTertiary,
+                                                    fontWeight: FontWeight.w700,
+                                                    letterSpacing: 0.8,
+                                                    fontSize: 10.5,
+                                                  ),
+                                            ),
+                                            const SizedBox(height: 10),
+                                            StoreReceiptPreview(
+                                              profile: _profile,
+                                            ),
+                                          ],
                                         ),
-                                        const SizedBox(height: 10),
-                                        StoreReceiptPreview(profile: _profile),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              )
-                            : _buildProfileBody(context),
-                      ),
+                                      ),
+                                    ],
+                                  )
+                                : _buildProfileBody(context),
+                          ),
+                        ),
+                        _buildBottomBar(context, isLoading: isLoading),
+                      ],
                     ),
-                    _buildBottomBar(context),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-      ),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -419,7 +451,7 @@ class _StoreSettingsScreenState extends State<StoreSettingsScreen> {
     );
   }
 
-  Widget _buildBottomBar(BuildContext context) {
+  Widget _buildBottomBar(BuildContext context, {required bool isLoading}) {
     final c = context.colors;
     final isReady = _completedEssential >= _totalEssential;
     final label = 'Save changes';
@@ -433,6 +465,7 @@ class _StoreSettingsScreenState extends State<StoreSettingsScreen> {
       child: AuthPrimaryButton(
         label: label,
         onPressed: _saveAndContinue,
+        isLoading: isLoading,
         trailingIcon: isReady
             ? Icons.check_rounded
             : Icons.arrow_forward_rounded,

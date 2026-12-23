@@ -1,12 +1,43 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fpdart/fpdart.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vayparpro/core/error/failure.dart';
 import 'package:vayparpro/core/theme/app_theme.dart';
 import 'package:vayparpro/features/store_setup/domain/entities/store_profile.dart';
+import 'package:vayparpro/features/store_setup/domain/repositories/store_setup_repository.dart';
+import 'package:vayparpro/features/store_setup/domain/usecases/get_store_profile_usecase.dart';
+import 'package:vayparpro/features/store_setup/domain/usecases/set_store_profile_usecase.dart';
+import 'package:vayparpro/features/store_setup/presentation/bloc/store_setup_bloc.dart';
 import 'package:vayparpro/features/store_setup/presentation/screens/store_settings_screen.dart';
 import 'package:vayparpro/features/store_setup/presentation/screens/store_setup_screen.dart';
 
+class _FakeStoreSetupRepository implements StoreSetupRepository {
+  StoreProfile? _saved;
+
+  @override
+  Future<Either<Failure, StoreProfile>> setStoreProfile(
+    StoreProfile storeProfile,
+  ) async {
+    _saved = storeProfile;
+    return right(storeProfile);
+  }
+
+  @override
+  Future<Either<Failure, StoreProfile?>> getStoreProfile() async =>
+      right(_saved);
+}
+
 Widget _wrap(Widget child, {ThemeData? theme}) {
-  return MaterialApp(theme: theme ?? AppTheme.lightTheme, home: child);
+  final repo = _FakeStoreSetupRepository();
+  final bloc = StoreBloc(
+    setStoreProfileUseCase: SetStoreProfileUseCase(repo),
+    getStoreProfileUseCase: GetStoreProfileUseCase(repo),
+  );
+  return BlocProvider<StoreBloc>(
+    create: (_) => bloc,
+    child: MaterialApp(theme: theme ?? AppTheme.lightTheme, home: child),
+  );
 }
 
 void main() {

@@ -7,5 +7,5 @@ abstract interface class StoreSetupRepository {
     StoreProfile storeProfile,
   );
 
-  Future<Either<Failure, StoreProfile?>> getStoreProfile(String ownerId);
+  Future<Either<Failure, StoreProfile?>> getStoreProfile();
 }

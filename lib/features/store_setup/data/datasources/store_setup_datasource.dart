@@ -1,11 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:vayparpro/core/constants/firestore_collections.dart';
 import 'package:vayparpro/features/store_setup/data/models/store_profile_model.dart';
 
 abstract interface class StoreSetupDatasource {
   Future<StoreProfileModel> setStoreProfile(StoreProfileModel storeProfile);
 
-  Future<StoreProfileModel?> getStoreProfile(String ownerId);
+  Future<StoreProfileModel?> getStoreProfile();
 }
 
 class StoreSetupDatasourceImpl implements StoreSetupDatasource {
@@ -13,9 +14,6 @@ class StoreSetupDatasourceImpl implements StoreSetupDatasource {
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _fireStore;
-
-  static const String _storesCollection = 'stores';
-  static const String _usersCollection = 'users';
 
   @override
   Future<StoreProfileModel> setStoreProfile(
@@ -42,30 +40,39 @@ class StoreSetupDatasourceImpl implements StoreSetupDatasource {
 
     final batch = _fireStore.batch();
     batch.set(
-      _fireStore.collection(_storesCollection).doc(user.uid),
+      _fireStore.collection(FirestoreCollections.stores).doc(user.uid),
       model.toJson(),
       SetOptions(merge: true),
     );
-    batch.update(_fireStore.collection(_usersCollection).doc(user.uid), {
-      'storeId': user.uid,
-    });
+    batch.update(
+      _fireStore.collection(FirestoreCollections.users).doc(user.uid),
+      {'storeId': user.uid},
+    );
     await batch.commit();
 
     return model;
   }
 
   @override
-  Future<StoreProfileModel?> getStoreProfile(String ownerId) async {
+  Future<StoreProfileModel?> getStoreProfile() async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw FirebaseAuthException(
+        code: 'unauthenticated',
+        message: 'You must be signed in to load store details.',
+      );
+    }
+
     final doc = await _fireStore
-        .collection(_storesCollection)
-        .doc(ownerId)
+        .collection(FirestoreCollections.stores)
+        .doc(user.uid)
         .get();
     final data = doc.data();
     if (!doc.exists || data == null) return null;
 
     return StoreProfileModel.fromJson({
       ...data,
-      'ownerId': data['ownerId'] ?? ownerId,
+      'ownerId': data['ownerId'] ?? user.uid,
     });
   }
 }
