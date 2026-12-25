@@ -1,10 +1,15 @@
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:vayparpro/core/extension/context_extension.dart';
 
 import '../../features/auth/presentation/screens/onboarding_screen.dart';
 import '../../features/auth/presentation/screens/sign_in_screen.dart';
 import '../../features/auth/presentation/screens/sign_up_screen.dart';
 import '../../features/auth/presentation/screens/splash_screen.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
+import '../../features/home/presentation/screens/main_shell_screen.dart';
+import '../../features/home/presentation/screens/scan_placeholder_screen.dart';
+import '../../features/home/presentation/screens/tab_placeholder_screen.dart';
 import '../../features/store_setup/presentation/screens/store_settings_screen.dart';
 import '../../features/store_setup/presentation/screens/store_setup_screen.dart';
 import 'app_routes.dart';
@@ -43,9 +48,69 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => const StoreSettingsScreen(),
     ),
     GoRoute(
-      path: AppRoutes.home,
-      name: AppRoutes.homeName,
-      builder: (context, state) => const HomeScreen(),
+      path: AppRoutes.scan,
+      name: AppRoutes.scanName,
+      builder: (context, state) => const ScanPlaceholderScreen(),
+    ),
+    StatefulShellRoute.indexedStack(
+      builder: (context, state, navigationShell) =>
+          MainShellScreen(navigationShell: navigationShell),
+      branches: [
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: AppRoutes.home,
+              name: AppRoutes.homeName,
+              builder: (context, state) => const HomeScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: AppRoutes.stock,
+              name: AppRoutes.stockName,
+              builder: (context, state) => TabPlaceholderScreen(
+                title: 'Stock',
+                subtitle:
+                    'Products, packaged & loose inventory, low-stock alerts.',
+                icon: Icons.inventory_2_outlined,
+                accentColor: context.colors.ochre,
+              ),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: AppRoutes.udhaar,
+              name: AppRoutes.udhaarName,
+              builder: (context, state) => TabPlaceholderScreen(
+                title: 'Udhaar',
+                subtitle:
+                    'Customer ledgers, outstanding credit, and repayments.',
+                icon: Icons.account_balance_wallet_outlined,
+                accentColor: context.colors.udhaar,
+              ),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: AppRoutes.bills,
+              name: AppRoutes.billsName,
+              builder: (context, state) => TabPlaceholderScreen(
+                title: 'Bills',
+                subtitle:
+                    'Completed bills, receipts, reprints, and cancellations.',
+                icon: Icons.receipt_long_outlined,
+                accentColor: context.colors.upi,
+              ),
+            ),
+          ],
+        ),
+      ],
     ),
   ],
 );

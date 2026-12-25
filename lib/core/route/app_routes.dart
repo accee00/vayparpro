@@ -21,4 +21,16 @@ class AppRoutes {
 
   static const String home = '/';
   static const String homeName = 'home';
+
+  static const String stock = '/stock';
+  static const String stockName = 'stock';
+
+  static const String udhaar = '/udhaar';
+  static const String udhaarName = 'udhaar';
+
+  static const String bills = '/bills';
+  static const String billsName = 'bills';
+
+  static const String scan = '/scan';
+  static const String scanName = 'scan';
 }
