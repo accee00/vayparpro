@@ -6,6 +6,8 @@ import 'package:vayparpro/core/route/app_routes.dart';
 import 'package:vayparpro/core/utils/app_snackbar.dart';
 import 'package:vayparpro/core/widgets/app_bottom_nav_bar.dart';
 import 'package:vayparpro/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:vayparpro/features/billing/presentation/bloc/billing_bloc.dart';
+import 'package:vayparpro/features/products/presentation/bloc/product_bloc.dart';
 
 class MainShellScreen extends StatelessWidget {
   const MainShellScreen({super.key, required this.navigationShell});
@@ -29,8 +31,31 @@ class MainShellScreen extends StatelessWidget {
     context.push(AppRoutes.storeSettings);
   }
 
+  bool _hasLowStockAlert(BuildContext context) {
+    try {
+      return context.select<ProductBloc, bool>(
+        (bloc) => bloc.state.lowStockAlertCount > 0,
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  int _activeCartCount(BuildContext context) {
+    try {
+      return context.select<BillingBloc, int>(
+        (bloc) => bloc.state.cartLineCount,
+      );
+    } catch (_) {
+      return 0;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final hasLowStockAlert = _hasLowStockAlert(context);
+    final activeCartCount = _activeCartCount(context);
+
     return BlocListener<AuthBloc, AuthState>(
       listenWhen: (prev, curr) => prev.status != curr.status,
       listener: (context, state) {
@@ -59,6 +84,8 @@ class MainShellScreen extends StatelessWidget {
                     onSelectTab: _onSelectTab,
                     onScanTap: () => _onScanTap(context),
                     onSettingsTap: () => _onSettingsTap(context),
+                    activeCartCount: activeCartCount,
+                    hasLowStockAlert: hasLowStockAlert,
                   ),
                   Expanded(
                     child: _AnimatedTabBranch(
@@ -82,6 +109,8 @@ class MainShellScreen extends StatelessWidget {
               currentIndex: navigationShell.currentIndex,
               onSelectTab: _onSelectTab,
               onScanTap: () => _onScanTap(context),
+              activeCartCount: activeCartCount,
+              hasLowStockAlert: hasLowStockAlert,
             ),
           );
         },

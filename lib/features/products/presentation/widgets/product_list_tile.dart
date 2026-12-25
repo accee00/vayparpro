@@ -10,11 +10,13 @@ class ProductListTile extends StatelessWidget {
     required this.product,
     required this.onTap,
     required this.onToggleActive,
+    this.onAdjustStock,
   });
 
   final Product product;
   final VoidCallback onTap;
   final ValueChanged<bool> onToggleActive;
+  final VoidCallback? onAdjustStock;
 
   @override
   Widget build(BuildContext context) {
@@ -148,9 +150,13 @@ class ProductListTile extends StatelessWidget {
                                 _MetaBadge(
                                   label: stockLabel,
                                   color: stockColor,
+                                  icon: onAdjustStock != null
+                                      ? Icons.swap_vert_rounded
+                                      : null,
                                   highlighted:
                                       product.isLowStock ||
                                       product.isOutOfStock,
+                                  onTap: onAdjustStock,
                                 ),
                                 if (product.barcodes.isNotEmpty)
                                   _MetaBadge(
@@ -210,18 +216,20 @@ class _MetaBadge extends StatelessWidget {
     required this.color,
     this.icon,
     this.highlighted = false,
+    this.onTap,
   });
 
   final String label;
   final Color color;
   final IconData? icon;
   final bool highlighted;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
 
-    return Container(
+    final badge = Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
         color: highlighted ? color.withValues(alpha: 0.12) : c.stage,
@@ -249,6 +257,13 @@ class _MetaBadge extends StatelessWidget {
           ),
         ],
       ),
+    );
+
+    if (onTap == null) return badge;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      child: badge,
     );
   }
 }

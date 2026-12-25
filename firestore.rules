@@ -62,6 +62,66 @@ service cloud.firestore {
     //   - createdAt: timestamp (required, immutable)
     //   - updatedAt: timestamp (required)
     //
+    // Subcollection: stores/{storeId}/stockMovements
+    // Document ID: {movementId} (1..128 chars, must equal `id` field)
+    // Written by: InventoryRemoteDataSourceImpl (StockMovementModel.toJson()) in an
+    //             atomic WriteBatch alongside updating products/{productId}.stockQuantity
+    //             and updatedAt. Immutable append-only audit trail (no update/delete).
+    // Fields:
+    //   - id: string (required, 1..128 chars, must equal movementId)
+    //   - storeId: string (required, 1..128 chars, must equal storeId & request.auth.uid)
+    //   - productId: string (required, 1..128 chars)
+    //   - productName: string (required, non-empty after trim, max 120 chars)
+    //   - unit: string (required, enum: 'pcs' | 'pack' | 'g' | 'kg' | 'ml' | 'l')
+    //   - type: string (required, enum: 'opening' | 'restock' | 'sale' | 'damaged' |
+    //           'expired' | 'missing' | 'adjustment' | 'returnSale')
+    //   - quantityDelta: number (required, -10000000..10000000, non-zero)
+    //   - previousStock: number (required, 0..10000000)
+    //   - newStock: number (required, 0..10000000)
+    //   - note: string (optional, empty allowed, max 200 chars)
+    //   - createdAt: timestamp (required)
+    //
+    // Subcollection: stores/{storeId}/bills
+    // Document ID: {billId} (1..128 chars, must equal `id` field)
+    // Written by: BillingRemoteDataSourceImpl (BillModel.toJson()) alongside
+    //             atomic stock deductions/restorations and stockMovements logs.
+    //             Bills are never deleted; only 'completed' -> 'cancelled'
+    //             transitions are permitted on update (retaining full financial
+    //             and receipt snapshot immutability for audit integrity).
+    // Fields:
+    //   - id: string (required, immutable, 1..128 chars, must equal billId)
+    //   - storeId: string (required, immutable, 1..128 chars, must equal storeId & request.auth.uid)
+    //   - billNumber: string (required, immutable, non-empty after trim, max 40 chars)
+    //   - status: string (required, enum: 'completed' | 'cancelled';
+    //             create must be 'completed', update must transition 'completed' -> 'cancelled')
+    //   - customerName: string (optional, immutable, empty allowed, max 100 chars)
+    //   - customerPhone: string (optional, immutable, empty allowed, max 20 chars)
+    //   - storeName: string (required, immutable, non-empty after trim, max 120 chars)
+    //   - storePhone: string (optional, immutable, empty allowed, max 20 chars)
+    //   - storeAddress: string (optional, immutable, empty allowed, max 300 chars)
+    //   - storeGstin: string (optional, immutable, empty allowed, max 20 chars)
+    //   - storeUpiId: string (optional, immutable, empty allowed, max 100 chars)
+    //   - storeUpiName: string (optional, immutable, empty allowed, max 120 chars)
+    //   - receiptFooter: string (optional, immutable, empty allowed, max 200 chars)
+    //   - items: list of BillLineItem maps (required, immutable, 1..100 entries;
+    //            indices 0..3 and last element deeply validated within CEL limits)
+    //   - subtotal: number (required, immutable, 0..10000000)
+    //   - itemDiscountTotal: number (required, immutable, 0..10000000)
+    //   - billDiscountType: string (required, immutable, enum: 'none' | 'percent' | 'flat')
+    //   - billDiscountValue: number (required, immutable, 0..10000000;
+    //                        <= 100 when billDiscountType == 'percent')
+    //   - billDiscountAmount: number (required, immutable, 0..10000000)
+    //   - total: number (required, immutable, 0..10000000)
+    //   - paymentMode: string (required, immutable, enum: 'cash' | 'upi' | 'split' | 'udhaar')
+    //   - cashAmount: number (required, immutable, 0..10000000)
+    //   - upiAmount: number (required, immutable, 0..10000000)
+    //   - udhaarAmount: number (required, immutable, 0..10000000)
+    //   - upiConfirmed: bool (required, immutable)
+    //   - cancelReason: string (optional, empty allowed, max 200 chars)
+    //   - createdAt: timestamp (required, immutable)
+    //   - updatedAt: timestamp (required)
+    //   - cancelledAt: timestamp | null (optional/nullable; must be absent or null on create)
+    //
     // All other collections/paths are denied by default until explicitly modeled.
     //
     // ===============================================================
@@ -132,6 +192,13 @@ service cloud.firestore {
          data[field].size() <= maxLen);
     }
 
+    // Validate an optional, nullable timestamp field
+    function isValidOptionalNullableTimestamp(data, field) {
+      return !(field in data) ||
+        data[field] == null ||
+        data[field] is timestamp;
+    }
+
     // Validate an optional string field with length bounds (empty allowed when minLen == 0)
     function isValidOptionalString(data, field, minLen, maxLen) {
       return !(field in data) ||
@@ -155,6 +222,14 @@ service cloud.firestore {
       return val is number &&
         val >= 0 &&
         val <= maxVal;
+    }
+
+    // Validate a finite non-zero signed number within [-maxAbs, maxAbs] (rejects 0, NaN & Infinity)
+    function isValidNonZeroNumber(val, maxAbs) {
+      return val is number &&
+        val >= -maxAbs &&
+        val <= maxAbs &&
+        val != 0;
     }
 
     // Validate a single barcode entry at index idx when within list bounds
@@ -360,6 +435,225 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    // Strict schema & value validator for stores/{storeId}/stockMovements/{movementId}
+    function isValidStockMovement(data, storeId, movementId) {
+      return hasOnlyAllowedFields([
+          'id',
+          'storeId',
+          'productId',
+          'productName',
+          'unit',
+          'type',
+          'quantityDelta',
+          'previousStock',
+          'newStock',
+          'note',
+          'createdAt'
+        ]) &&
+        hasRequiredFields([
+          'id',
+          'storeId',
+          'productId',
+          'productName',
+          'unit',
+          'type',
+          'quantityDelta',
+          'previousStock',
+          'newStock',
+          'createdAt'
+        ]) &&
+        data.id is string &&
+        data.id.size() >= 1 &&
+        data.id.size() <= 128 &&
+        data.id == movementId &&
+        data.storeId is string &&
+        data.storeId.size() >= 1 &&
+        data.storeId.size() <= 128 &&
+        data.storeId == storeId &&
+        data.storeId == request.auth.uid &&
+        data.productId is string &&
+        data.productId.size() >= 1 &&
+        data.productId.size() <= 128 &&
+        data.productName is string &&
+        data.productName.trim().size() >= 1 &&
+        data.productName.size() <= 120 &&
+        data.unit is string &&
+        data.unit in ['pcs', 'pack', 'g', 'kg', 'ml', 'l'] &&
+        data.type is string &&
+        data.type in [
+          'opening',
+          'restock',
+          'sale',
+          'damaged',
+          'expired',
+          'missing',
+          'adjustment',
+          'returnSale'
+        ] &&
+        isValidNonZeroNumber(data.quantityDelta, 10000000) &&
+        isValidNonNegativeNumber(data.previousStock, 10000000) &&
+        isValidNonNegativeNumber(data.newStock, 10000000) &&
+        isValidOptionalString(data, 'note', 0, 200) &&
+        data.createdAt is timestamp;
+    }
+
+    // Validate a single BillLineItem map snapshot inside stores/{storeId}/bills/{billId}
+    function isValidBillLineItem(item) {
+      return item is map &&
+        item.keys().hasOnly([
+          'productId',
+          'name',
+          'unit',
+          'productType',
+          'unitPrice',
+          'quantity',
+          'itemDiscountAmount',
+          'lineTotal'
+        ]) &&
+        item.keys().hasAll([
+          'productId',
+          'name',
+          'unit',
+          'productType',
+          'unitPrice',
+          'quantity',
+          'lineTotal'
+        ]) &&
+        item.productId is string &&
+        item.productId.size() >= 1 &&
+        item.productId.size() <= 128 &&
+        item.name is string &&
+        item.name.trim().size() >= 1 &&
+        item.name.size() <= 120 &&
+        item.unit is string &&
+        item.unit in ['pcs', 'pack', 'g', 'kg', 'ml', 'l'] &&
+        item.productType is string &&
+        item.productType in ['packaged', 'loose'] &&
+        isValidProductUnitPair(item.productType, item.unit) &&
+        isValidNonNegativeNumber(item.unitPrice, 10000000) &&
+        item.quantity is number &&
+        item.quantity > 0 &&
+        item.quantity <= 10000000 &&
+        (!('itemDiscountAmount' in item) ||
+          isValidNonNegativeNumber(item.itemDiscountAmount, 10000000)) &&
+        isValidNonNegativeNumber(item.lineTotal, 10000000);
+    }
+
+    // Validate the bill items list (1..100 entries).
+    // CEL lacks loops and enforces a 1,000-expression runtime budget, so we
+    // deeply validate indices 0..3 and the last element (100% coverage for
+    // 1..5 line-item bills while staying safely within expression limits).
+    function isValidBillItems(items) {
+      return items is list &&
+        items.size() >= 1 &&
+        items.size() <= 100 &&
+        isValidBillLineItem(items[0]) &&
+        (items.size() <= 1 || isValidBillLineItem(items[1])) &&
+        (items.size() <= 2 || isValidBillLineItem(items[2])) &&
+        (items.size() <= 3 || isValidBillLineItem(items[3])) &&
+        (items.size() <= 4 || isValidBillLineItem(items[items.size() - 1]));
+    }
+
+    // Strict schema & value validator for stores/{storeId}/bills/{billId} (used in BOTH create & update)
+    function isValidBill(data, storeId, billId) {
+      return hasOnlyAllowedFields([
+          'id',
+          'storeId',
+          'billNumber',
+          'status',
+          'customerName',
+          'customerPhone',
+          'storeName',
+          'storePhone',
+          'storeAddress',
+          'storeGstin',
+          'storeUpiId',
+          'storeUpiName',
+          'receiptFooter',
+          'items',
+          'subtotal',
+          'itemDiscountTotal',
+          'billDiscountType',
+          'billDiscountValue',
+          'billDiscountAmount',
+          'total',
+          'paymentMode',
+          'cashAmount',
+          'upiAmount',
+          'udhaarAmount',
+          'upiConfirmed',
+          'cancelReason',
+          'createdAt',
+          'updatedAt',
+          'cancelledAt'
+        ]) &&
+        hasRequiredFields([
+          'id',
+          'storeId',
+          'billNumber',
+          'status',
+          'storeName',
+          'items',
+          'subtotal',
+          'itemDiscountTotal',
+          'billDiscountType',
+          'billDiscountValue',
+          'billDiscountAmount',
+          'total',
+          'paymentMode',
+          'cashAmount',
+          'upiAmount',
+          'udhaarAmount',
+          'upiConfirmed',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.id is string &&
+        data.id.size() >= 1 &&
+        data.id.size() <= 128 &&
+        data.id == billId &&
+        data.storeId is string &&
+        data.storeId.size() >= 1 &&
+        data.storeId.size() <= 128 &&
+        data.storeId == storeId &&
+        data.storeId == request.auth.uid &&
+        data.billNumber is string &&
+        data.billNumber.trim().size() >= 1 &&
+        data.billNumber.size() <= 40 &&
+        data.status is string &&
+        data.status in ['completed', 'cancelled'] &&
+        isValidOptionalString(data, 'customerName', 0, 100) &&
+        isValidOptionalString(data, 'customerPhone', 0, 20) &&
+        data.storeName is string &&
+        data.storeName.trim().size() >= 1 &&
+        data.storeName.size() <= 120 &&
+        isValidOptionalString(data, 'storePhone', 0, 20) &&
+        isValidOptionalString(data, 'storeAddress', 0, 300) &&
+        isValidOptionalString(data, 'storeGstin', 0, 20) &&
+        isValidOptionalString(data, 'storeUpiId', 0, 100) &&
+        isValidOptionalString(data, 'storeUpiName', 0, 120) &&
+        isValidOptionalString(data, 'receiptFooter', 0, 200) &&
+        isValidBillItems(data.items) &&
+        isValidNonNegativeNumber(data.subtotal, 10000000) &&
+        isValidNonNegativeNumber(data.itemDiscountTotal, 10000000) &&
+        data.billDiscountType is string &&
+        data.billDiscountType in ['none', 'percent', 'flat'] &&
+        isValidNonNegativeNumber(data.billDiscountValue, 10000000) &&
+        (data.billDiscountType != 'percent' || data.billDiscountValue <= 100) &&
+        isValidNonNegativeNumber(data.billDiscountAmount, 10000000) &&
+        isValidNonNegativeNumber(data.total, 10000000) &&
+        data.paymentMode is string &&
+        data.paymentMode in ['cash', 'upi', 'split', 'udhaar'] &&
+        isValidNonNegativeNumber(data.cashAmount, 10000000) &&
+        isValidNonNegativeNumber(data.upiAmount, 10000000) &&
+        isValidNonNegativeNumber(data.udhaarAmount, 10000000) &&
+        data.upiConfirmed is bool &&
+        isValidOptionalString(data, 'cancelReason', 0, 200) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        isValidOptionalNullableTimestamp(data, 'cancelledAt');
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -421,6 +715,71 @@ service cloud.firestore {
 
         // Owner can delete only products in their own store
         allow delete: if isOwner(storeId);
+      }
+
+      // Immutable append-only inventory stock movement audit log (strictly owner-only)
+      match /stockMovements/{movementId} {
+        // Owner-only single-document read and collection listing
+        allow get: if isOwner(storeId);
+        allow list: if isOwner(storeId);
+
+        // Owner-only creation with strict schema, ownership, enum, and numeric bound checks
+        allow create: if isOwner(storeId) &&
+          isValidStockMovement(request.resource.data, storeId, movementId);
+
+        // Immutable audit trail: forbid all updates and deletions
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // Store sales bills subcollection (strictly owner-only; cancel-only, never deleted)
+      match /bills/{billId} {
+        // Owner-only single-document read and collection listing
+        allow get: if isOwner(storeId);
+        allow list: if isOwner(storeId);
+
+        // Owner-only creation; bills must start as 'completed' with no cancellation timestamp
+        allow create: if isOwner(storeId) &&
+          request.resource.data.status == 'completed' &&
+          (!('cancelledAt' in request.resource.data) ||
+            request.resource.data.cancelledAt == null) &&
+          isValidBill(request.resource.data, storeId, billId);
+
+        // Owner-only 'completed' -> 'cancelled' transition; retain immutable financial & receipt snapshots
+        allow update: if isOwner(storeId) &&
+          resource.data.status == 'completed' &&
+          request.resource.data.status == 'cancelled' &&
+          areImmutableFieldsUnchanged([
+            'id',
+            'storeId',
+            'billNumber',
+            'createdAt',
+            'items',
+            'subtotal',
+            'itemDiscountTotal',
+            'billDiscountType',
+            'billDiscountValue',
+            'billDiscountAmount',
+            'total',
+            'paymentMode',
+            'cashAmount',
+            'upiAmount',
+            'udhaarAmount',
+            'customerName',
+            'customerPhone',
+            'storeName',
+            'storePhone',
+            'storeAddress',
+            'storeGstin',
+            'storeUpiId',
+            'storeUpiName',
+            'receiptFooter',
+            'upiConfirmed'
+          ]) &&
+          isValidBill(request.resource.data, storeId, billId);
+
+        // Bills are never deleted; only cancelled for audit integrity
+        allow delete: if false;
       }
     }
 

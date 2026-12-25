@@ -25,6 +25,7 @@ class ProductBloc extends Bloc<ProductEvent, ProductState> {
     on<ProductFilterChanged>(_onFilterChanged);
     on<ProductCategoryChanged>(_onCategoryChanged);
     on<ClearProductFilters>(_onClearFilters);
+    on<ProductStockUpdated>(_onProductStockUpdated);
   }
 
   final GetProductsUseCase _getProductsUseCase;
@@ -215,6 +216,17 @@ class ProductBloc extends Bloc<ProductEvent, ProductState> {
         clearCategory: true,
       ),
     );
+  }
+
+  void _onProductStockUpdated(
+    ProductStockUpdated event,
+    Emitter<ProductState> emit,
+  ) {
+    final updated = [
+      for (final p in state.products)
+        if (p.id == event.product.id) event.product else p,
+    ];
+    emit(state.copyWith(status: ProductStatus.loaded, products: updated));
   }
 
   List<Product> _sorted(List<Product> items) {

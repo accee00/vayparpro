@@ -6,9 +6,15 @@ import '../../features/auth/presentation/screens/onboarding_screen.dart';
 import '../../features/auth/presentation/screens/sign_in_screen.dart';
 import '../../features/auth/presentation/screens/sign_up_screen.dart';
 import '../../features/auth/presentation/screens/splash_screen.dart';
+import '../../features/billing/domain/entities/bill.dart';
+import '../../features/billing/presentation/screens/billing_screen.dart';
+import '../../features/billing/presentation/screens/bills_screen.dart';
+import '../../features/billing/presentation/screens/checkout_screen.dart';
+import '../../features/billing/presentation/screens/receipt_screen.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
 import '../../features/home/presentation/screens/main_shell_screen.dart';
 import '../../features/home/presentation/screens/tab_placeholder_screen.dart';
+import '../../features/inventory/presentation/screens/stock_history_screen.dart';
 import '../../features/products/domain/entities/product.dart';
 import '../../features/products/presentation/screens/product_form_screen.dart';
 import '../../features/products/presentation/screens/stock_screen.dart';
@@ -64,6 +70,27 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) =>
           ProductFormScreen(initialProduct: state.extra as Product?),
     ),
+    GoRoute(
+      path: AppRoutes.stockHistory,
+      name: AppRoutes.stockHistoryName,
+      builder: (context, state) =>
+          StockHistoryScreen(product: state.extra as Product?),
+    ),
+    GoRoute(
+      path: AppRoutes.billing,
+      name: AppRoutes.billingName,
+      builder: (context, state) => const BillingScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.checkout,
+      name: AppRoutes.checkoutName,
+      builder: (context, state) => const CheckoutScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.receipt,
+      name: AppRoutes.receiptName,
+      builder: (context, state) => ReceiptScreen(bill: state.extra as Bill),
+    ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) =>
           MainShellScreen(navigationShell: navigationShell),
@@ -106,13 +133,7 @@ final GoRouter appRouter = GoRouter(
             GoRoute(
               path: AppRoutes.bills,
               name: AppRoutes.billsName,
-              builder: (context, state) => TabPlaceholderScreen(
-                title: 'Bills',
-                subtitle:
-                    'Completed bills, receipts, reprints, and cancellations.',
-                icon: Icons.receipt_long_outlined,
-                accentColor: context.colors.upi,
-              ),
+              builder: (context, state) => const BillsScreen(),
             ),
           ],
         ),

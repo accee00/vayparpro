@@ -14,6 +14,19 @@ import 'package:vayparpro/features/auth/domain/usecases/log_out_usecase.dart';
 import 'package:vayparpro/features/auth/domain/usecases/sign_in_usecase.dart';
 import 'package:vayparpro/features/auth/domain/usecases/sign_up_usecase.dart';
 import 'package:vayparpro/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:vayparpro/features/billing/data/datasources/billing_remote_data_source.dart';
+import 'package:vayparpro/features/billing/data/repositories/billing_repository_impl.dart';
+import 'package:vayparpro/features/billing/domain/repositories/billing_repository.dart';
+import 'package:vayparpro/features/billing/domain/usecases/cancel_bill_usecase.dart';
+import 'package:vayparpro/features/billing/domain/usecases/complete_bill_usecase.dart';
+import 'package:vayparpro/features/billing/domain/usecases/get_bills_usecase.dart';
+import 'package:vayparpro/features/billing/presentation/bloc/billing_bloc.dart';
+import 'package:vayparpro/features/inventory/data/datasources/inventory_remote_data_source.dart';
+import 'package:vayparpro/features/inventory/data/repositories/inventory_repository_impl.dart';
+import 'package:vayparpro/features/inventory/domain/repositories/inventory_repository.dart';
+import 'package:vayparpro/features/inventory/domain/usecases/adjust_stock_usecase.dart';
+import 'package:vayparpro/features/inventory/domain/usecases/get_stock_movements_usecase.dart';
+import 'package:vayparpro/features/inventory/presentation/bloc/inventory_bloc.dart';
 import 'package:vayparpro/features/products/data/datasources/product_remote_data_source.dart';
 import 'package:vayparpro/features/products/data/repositories/product_repository_impl.dart';
 import 'package:vayparpro/features/products/domain/repositories/product_repository.dart';
@@ -45,6 +58,8 @@ void initDi() {
   _initAuth();
   _initStoreSetup();
   _initProducts();
+  _initInventory();
+  _initBilling();
 }
 
 void _initAuth() {
@@ -138,6 +153,64 @@ void _initProducts() {
         saveProductUseCase: sl<SaveProductUseCase>(),
         toggleProductActiveUseCase: sl<ToggleProductActiveUseCase>(),
         deleteProductUseCase: sl<DeleteProductUseCase>(),
+      ),
+    );
+}
+
+void _initInventory() {
+  sl
+    ..registerLazySingleton<InventoryRemoteDataSource>(
+      () => InventoryRemoteDataSourceImpl(
+        auth: sl<FirebaseAuth>(),
+        fireStore: sl<FirebaseFirestore>(),
+      ),
+    )
+    ..registerLazySingleton<InventoryRepository>(
+      () => InventoryRepositoryImpl(
+        remoteDataSource: sl<InventoryRemoteDataSource>(),
+      ),
+    )
+    ..registerLazySingleton<AdjustStockUseCase>(
+      () => AdjustStockUseCase(sl<InventoryRepository>()),
+    )
+    ..registerLazySingleton<GetStockMovementsUseCase>(
+      () => GetStockMovementsUseCase(sl<InventoryRepository>()),
+    )
+    ..registerFactory<InventoryBloc>(
+      () => InventoryBloc(
+        adjustStockUseCase: sl<AdjustStockUseCase>(),
+        getStockMovementsUseCase: sl<GetStockMovementsUseCase>(),
+      ),
+    );
+}
+
+void _initBilling() {
+  sl
+    ..registerLazySingleton<BillingRemoteDataSource>(
+      () => BillingRemoteDataSourceImpl(
+        auth: sl<FirebaseAuth>(),
+        fireStore: sl<FirebaseFirestore>(),
+      ),
+    )
+    ..registerLazySingleton<BillingRepository>(
+      () => BillingRepositoryImpl(
+        remoteDataSource: sl<BillingRemoteDataSource>(),
+      ),
+    )
+    ..registerLazySingleton<GetBillsUseCase>(
+      () => GetBillsUseCase(sl<BillingRepository>()),
+    )
+    ..registerLazySingleton<CompleteBillUseCase>(
+      () => CompleteBillUseCase(sl<BillingRepository>()),
+    )
+    ..registerLazySingleton<CancelBillUseCase>(
+      () => CancelBillUseCase(sl<BillingRepository>()),
+    )
+    ..registerFactory<BillingBloc>(
+      () => BillingBloc(
+        getBillsUseCase: sl<GetBillsUseCase>(),
+        completeBillUseCase: sl<CompleteBillUseCase>(),
+        cancelBillUseCase: sl<CancelBillUseCase>(),
       ),
     );
 }

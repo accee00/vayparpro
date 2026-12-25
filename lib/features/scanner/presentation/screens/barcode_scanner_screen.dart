@@ -6,6 +6,9 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:vayparpro/core/extension/context_extension.dart';
 import 'package:vayparpro/core/route/app_routes.dart';
 import 'package:vayparpro/core/theme/app_radius.dart';
+import 'package:vayparpro/core/utils/app_snackbar.dart';
+import 'package:vayparpro/features/billing/presentation/bloc/billing_bloc.dart';
+import 'package:vayparpro/features/inventory/presentation/widgets/adjust_stock_sheet.dart';
 import 'package:vayparpro/features/products/domain/entities/product.dart';
 import 'package:vayparpro/features/products/presentation/bloc/product_bloc.dart';
 import 'package:vayparpro/features/scanner/domain/entities/scan_result.dart';
@@ -136,6 +139,29 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
     if (!context.mounted) return;
 
     switch (action) {
+      case ScanSheetAction.addToBill:
+        if (state.matchedProduct != null) {
+          context.read<BillingBloc>().add(
+            AddProductToCart(state.matchedProduct!),
+          );
+          showAppSnackBar(
+            context,
+            'Added ${state.matchedProduct!.name} to bill',
+          );
+        }
+        _manualController.clear();
+        _scannerBloc.add(const ScanResetRequested());
+        await _controller.start();
+        return;
+      case ScanSheetAction.adjustStock:
+        if (state.matchedProduct != null) {
+          await showAdjustStockSheet(context, product: state.matchedProduct!);
+        }
+        if (!context.mounted) return;
+        _manualController.clear();
+        _scannerBloc.add(const ScanResetRequested());
+        await _controller.start();
+        return;
       case ScanSheetAction.editProduct:
         if (state.matchedProduct != null) {
           context.pushReplacement(
@@ -245,6 +271,44 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          if (!isPicker)
+                            BlocBuilder<BillingBloc, BillingState>(
+                              buildWhen: (p, c) =>
+                                  p.cartLineCount != c.cartLineCount,
+                              builder: (context, billState) {
+                                if (billState.cartLineCount == 0) {
+                                  return const SizedBox.shrink();
+                                }
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 10),
+                                  child: FilledButton.icon(
+                                    onPressed: () => context.pushReplacement(
+                                      AppRoutes.billing,
+                                    ),
+                                    icon: const Icon(
+                                      Icons.shopping_cart_outlined,
+                                      size: 16,
+                                    ),
+                                    label: Text(
+                                      'Open bill (${billState.cartLineCount}) · ${Product.formatRupees(billState.grandTotal)}',
+                                    ),
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: c.cash,
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 10,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(
+                                          AppRadius.md,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
                           Text(
                             'Align EAN, UPC, Code 128, or QR inside the frame',
                             textAlign: TextAlign.center,

@@ -5,6 +5,7 @@ import 'package:vayparpro/core/extension/context_extension.dart';
 import 'package:vayparpro/core/route/app_routes.dart';
 import 'package:vayparpro/core/theme/app_radius.dart';
 import 'package:vayparpro/core/utils/app_snackbar.dart';
+import 'package:vayparpro/features/inventory/presentation/widgets/adjust_stock_sheet.dart';
 import 'package:vayparpro/features/products/domain/entities/product.dart';
 import 'package:vayparpro/features/products/presentation/bloc/product_bloc.dart';
 import 'package:vayparpro/features/products/presentation/widgets/product_filter_bar.dart';
@@ -107,6 +108,8 @@ class _StockScreenState extends State<StockScreen> {
                               child: _StockHeader(
                                 totalCount: state.products.length,
                                 onAddTap: _openAddProduct,
+                                onHistoryTap: () =>
+                                    context.push(AppRoutes.stockHistory),
                               ),
                             ),
                           ),
@@ -233,6 +236,7 @@ class _StockScreenState extends State<StockScreen> {
     return ProductListTile(
       product: product,
       onTap: () => _openEditProduct(product),
+      onAdjustStock: () => showAdjustStockSheet(context, product: product),
       onToggleActive: (active) => context.read<ProductBloc>().add(
         ToggleProductActiveRequested(productId: product.id, isActive: active),
       ),
@@ -241,10 +245,15 @@ class _StockScreenState extends State<StockScreen> {
 }
 
 class _StockHeader extends StatelessWidget {
-  const _StockHeader({required this.totalCount, required this.onAddTap});
+  const _StockHeader({
+    required this.totalCount,
+    required this.onAddTap,
+    required this.onHistoryTap,
+  });
 
   final int totalCount;
   final VoidCallback onAddTap;
+  final VoidCallback onHistoryTap;
 
   @override
   Widget build(BuildContext context) {
@@ -278,6 +287,23 @@ class _StockHeader extends StatelessWidget {
             ],
           ),
         ),
+        SizedBox.square(
+          dimension: 36,
+          child: OutlinedButton(
+            onPressed: onHistoryTap,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: c.textPrimary,
+              backgroundColor: c.surface,
+              side: BorderSide(color: c.borderStrong, width: 1),
+              padding: EdgeInsets.zero,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
+            ),
+            child: const Icon(Icons.history_rounded, size: 18),
+          ),
+        ),
+        const SizedBox(width: 8),
         FilledButton.icon(
           onPressed: onAddTap,
           icon: const Icon(Icons.add_rounded, size: 17),

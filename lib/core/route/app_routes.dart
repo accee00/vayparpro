@@ -28,11 +28,23 @@ class AppRoutes {
   static const String productForm = '/stock/product';
   static const String productFormName = 'productForm';
 
+  static const String stockHistory = '/stock/history';
+  static const String stockHistoryName = 'stockHistory';
+
   static const String udhaar = '/udhaar';
   static const String udhaarName = 'udhaar';
 
   static const String bills = '/bills';
   static const String billsName = 'bills';
+
+  static const String billing = '/bills/new';
+  static const String billingName = 'billing';
+
+  static const String checkout = '/bills/checkout';
+  static const String checkoutName = 'checkout';
+
+  static const String receipt = '/bills/receipt';
+  static const String receiptName = 'receipt';
 
   static const String scan = '/scan';
   static const String scanName = 'scan';

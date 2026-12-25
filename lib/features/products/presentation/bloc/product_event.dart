@@ -77,3 +77,12 @@ final class ProductCategoryChanged extends ProductEvent {
 final class ClearProductFilters extends ProductEvent {
   const ClearProductFilters();
 }
+
+final class ProductStockUpdated extends ProductEvent {
+  const ProductStockUpdated(this.product);
+
+  final Product product;
+
+  @override
+  List<Object?> get props => [product];
+}

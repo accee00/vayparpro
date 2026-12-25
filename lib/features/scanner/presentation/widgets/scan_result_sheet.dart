@@ -4,7 +4,13 @@ import 'package:vayparpro/core/theme/app_radius.dart';
 import 'package:vayparpro/features/auth/presentation/widgets/auth_primary_button.dart';
 import 'package:vayparpro/features/products/domain/entities/product.dart';
 
-enum ScanSheetAction { scanAgain, editProduct, createProduct }
+enum ScanSheetAction {
+  scanAgain,
+  addToBill,
+  editProduct,
+  adjustStock,
+  createProduct,
+}
 
 /// Shows the matched product details or offers quick product creation when a
 /// scanned barcode isn't in the local catalogue yet.
@@ -19,18 +25,13 @@ Future<ScanSheetAction?> showScanResultSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
     ),
-    builder: (ctx) => _ScanResultSheetBody(
-      barcode: barcode,
-      matchedProduct: matchedProduct,
-    ),
+    builder: (ctx) =>
+        _ScanResultSheetBody(barcode: barcode, matchedProduct: matchedProduct),
   );
 }
 
 class _ScanResultSheetBody extends StatelessWidget {
-  const _ScanResultSheetBody({
-    required this.barcode,
-    this.matchedProduct,
-  });
+  const _ScanResultSheetBody({required this.barcode, this.matchedProduct});
 
   final String barcode;
   final Product? matchedProduct;
@@ -168,16 +169,64 @@ class _ScanResultSheetBody extends StatelessWidget {
               ),
             const SizedBox(height: 16),
             AuthPrimaryButton(
-              label: found ? 'Edit product' : 'Create product',
+              label: found ? 'Add to bill' : 'Create product',
               trailingIcon: found
-                  ? Icons.edit_outlined
+                  ? Icons.add_shopping_cart_rounded
                   : Icons.add_rounded,
               onPressed: () => Navigator.of(context).pop(
                 found
-                    ? ScanSheetAction.editProduct
+                    ? ScanSheetAction.addToBill
                     : ScanSheetAction.createProduct,
               ),
             ),
+            if (found) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => Navigator.of(
+                        context,
+                      ).pop(ScanSheetAction.adjustStock),
+                      icon: const Icon(Icons.swap_vert_rounded, size: 16),
+                      label: const Text(
+                        'Stock',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: c.textPrimary,
+                        side: BorderSide(color: c.borderStrong),
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => Navigator.of(
+                        context,
+                      ).pop(ScanSheetAction.editProduct),
+                      icon: const Icon(Icons.edit_outlined, size: 16),
+                      label: const Text(
+                        'Edit',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: c.textPrimary,
+                        side: BorderSide(color: c.borderStrong),
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 8),
             OutlinedButton(
               onPressed: () =>
