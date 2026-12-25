@@ -25,6 +25,9 @@ class AppRoutes {
   static const String stock = '/stock';
   static const String stockName = 'stock';
 
+  static const String productForm = '/stock/product';
+  static const String productFormName = 'productForm';
+
   static const String udhaar = '/udhaar';
   static const String udhaarName = 'udhaar';
 

@@ -6,6 +6,7 @@ import 'core/di/init_di.dart';
 import 'core/route/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/presentation/bloc/auth_bloc.dart';
+import 'features/products/presentation/bloc/product_bloc.dart';
 import 'features/store_setup/presentation/bloc/store_setup_bloc.dart';
 import 'firebase_options.dart';
 
@@ -27,6 +28,7 @@ class MyApp extends StatelessWidget {
           create: (_) => sl<AuthBloc>()..add(const AuthCheckRequested()),
         ),
         BlocProvider<StoreBloc>(create: (_) => sl<StoreBloc>()),
+        BlocProvider<ProductBloc>(create: (_) => sl<ProductBloc>()),
       ],
       child: MaterialApp.router(
         title: 'VayparPro',

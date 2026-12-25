@@ -38,6 +38,30 @@ service cloud.firestore {
     //   - includeUpiOnReceipt: bool (required)
     //   - receiptFooter: string (optional, empty allowed, max 200 chars)
     //
+    // Subcollection: stores/{storeId}/products
+    // Document ID: {productId} (1..128 chars, must equal `id` field)
+    // Written by: ProductRemoteDataSourceImpl (ProductModel.toJson())
+    // Fields:
+    //   - id: string (required, immutable, 1..128 chars, must equal productId)
+    //   - storeId: string (required, immutable, 1..128 chars, must equal storeId & request.auth.uid)
+    //   - name: string (required, non-empty after trim, max 120 chars)
+    //   - category: string (optional, empty allowed, max 60 chars)
+    //   - barcodes: list of string (optional, max 20 items, each 1..128 chars)
+    //   - productType: string (required, enum: 'packaged' | 'loose')
+    //   - unit: string (required, enum: 'pcs' | 'pack' | 'g' | 'kg' | 'ml' | 'l';
+    //           packaged -> pcs/pack, loose -> g/kg/ml/l)
+    //   - purchasePrice: number (required, 0..10000000)
+    //   - sellingPrice: number (required, 0..10000000)
+    //   - mrp: number (required, 0..10000000)
+    //   - discountType: string (required, enum: 'none' | 'percent' | 'flat')
+    //   - discountValue: number (required, 0..10000000; <= 100 when discountType == 'percent')
+    //   - stockQuantity: number (required, 0..10000000)
+    //   - lowStockThreshold: number (required, 0..10000000)
+    //   - isActive: bool (required)
+    //   - imageUrl: string (optional, empty allowed, http/https URL when non-empty, max 500 chars)
+    //   - createdAt: timestamp (required, immutable)
+    //   - updatedAt: timestamp (required)
+    //
     // All other collections/paths are denied by default until explicitly modeled.
     //
     // ===============================================================
@@ -114,6 +138,64 @@ service cloud.firestore {
         (data[field] is string &&
          data[field].size() >= minLen &&
          data[field].size() <= maxLen);
+    }
+
+    // Validate an optional URL string field (empty allowed; non-empty must be http/https)
+    function isValidOptionalUrl(data, field, maxLen) {
+      return !(field in data) ||
+        (data[field] is string &&
+         data[field].size() <= maxLen &&
+         (data[field].size() == 0 ||
+          data[field].matches("^https://.*") ||
+          data[field].matches("^http://.*")));
+    }
+
+    // Validate a finite non-negative number within [0, maxVal] (rejects NaN & Infinity)
+    function isValidNonNegativeNumber(val, maxVal) {
+      return val is number &&
+        val >= 0 &&
+        val <= maxVal;
+    }
+
+    // Validate a single barcode entry at index idx when within list bounds
+    function isValidBarcodeItem(barcodes, idx) {
+      return barcodes.size() <= idx ||
+        (barcodes[idx] is string &&
+         barcodes[idx].size() >= 1 &&
+         barcodes[idx].size() <= 128);
+    }
+
+    // Validate an optional list of up to 20 barcode strings (prevents non-string & 1MB element DoS)
+    function isValidOptionalBarcodeList(data, field) {
+      return !(field in data) ||
+        (data[field] is list &&
+         data[field].size() <= 20 &&
+         isValidBarcodeItem(data[field], 0) &&
+         isValidBarcodeItem(data[field], 1) &&
+         isValidBarcodeItem(data[field], 2) &&
+         isValidBarcodeItem(data[field], 3) &&
+         isValidBarcodeItem(data[field], 4) &&
+         isValidBarcodeItem(data[field], 5) &&
+         isValidBarcodeItem(data[field], 6) &&
+         isValidBarcodeItem(data[field], 7) &&
+         isValidBarcodeItem(data[field], 8) &&
+         isValidBarcodeItem(data[field], 9) &&
+         isValidBarcodeItem(data[field], 10) &&
+         isValidBarcodeItem(data[field], 11) &&
+         isValidBarcodeItem(data[field], 12) &&
+         isValidBarcodeItem(data[field], 13) &&
+         isValidBarcodeItem(data[field], 14) &&
+         isValidBarcodeItem(data[field], 15) &&
+         isValidBarcodeItem(data[field], 16) &&
+         isValidBarcodeItem(data[field], 17) &&
+         isValidBarcodeItem(data[field], 18) &&
+         isValidBarcodeItem(data[field], 19));
+    }
+
+    // Validate that productType and unit form a permitted pair
+    function isValidProductUnitPair(productType, unit) {
+      return (productType == 'packaged' && unit in ['pcs', 'pack']) ||
+        (productType == 'loose' && unit in ['g', 'kg', 'ml', 'l']);
     }
 
     // Validate an optional, nullable storeId bound 1:1 to userId & request.auth.uid
@@ -205,6 +287,79 @@ service cloud.firestore {
         isValidOptionalString(data, 'receiptFooter', 0, 200);
     }
 
+    // Strict schema & value validator for stores/{storeId}/products/{productId} (used in BOTH create & update)
+    function isValidProduct(data, storeId, productId) {
+      return hasOnlyAllowedFields([
+          'id',
+          'storeId',
+          'name',
+          'category',
+          'barcodes',
+          'productType',
+          'unit',
+          'purchasePrice',
+          'sellingPrice',
+          'mrp',
+          'discountType',
+          'discountValue',
+          'stockQuantity',
+          'lowStockThreshold',
+          'isActive',
+          'imageUrl',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'id',
+          'storeId',
+          'name',
+          'productType',
+          'unit',
+          'purchasePrice',
+          'sellingPrice',
+          'mrp',
+          'discountType',
+          'discountValue',
+          'stockQuantity',
+          'lowStockThreshold',
+          'isActive',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.id is string &&
+        data.id.size() >= 1 &&
+        data.id.size() <= 128 &&
+        data.id == productId &&
+        data.storeId is string &&
+        data.storeId.size() >= 1 &&
+        data.storeId.size() <= 128 &&
+        data.storeId == storeId &&
+        data.storeId == request.auth.uid &&
+        data.name is string &&
+        data.name.trim().size() >= 1 &&
+        data.name.size() <= 120 &&
+        isValidOptionalString(data, 'category', 0, 60) &&
+        isValidOptionalBarcodeList(data, 'barcodes') &&
+        data.productType is string &&
+        data.productType in ['packaged', 'loose'] &&
+        data.unit is string &&
+        data.unit in ['pcs', 'pack', 'g', 'kg', 'ml', 'l'] &&
+        isValidProductUnitPair(data.productType, data.unit) &&
+        isValidNonNegativeNumber(data.purchasePrice, 10000000) &&
+        isValidNonNegativeNumber(data.sellingPrice, 10000000) &&
+        isValidNonNegativeNumber(data.mrp, 10000000) &&
+        data.discountType is string &&
+        data.discountType in ['none', 'percent', 'flat'] &&
+        isValidNonNegativeNumber(data.discountValue, 10000000) &&
+        (data.discountType != 'percent' || data.discountValue <= 100) &&
+        isValidNonNegativeNumber(data.stockQuantity, 10000000) &&
+        isValidNonNegativeNumber(data.lowStockThreshold, 10000000) &&
+        data.isActive is bool &&
+        isValidOptionalUrl(data, 'imageUrl', 500) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -248,6 +403,25 @@ service cloud.firestore {
 
       // Owner can delete only their own store profile document
       allow delete: if isOwner(storeId);
+
+      // Store product catalogue subcollection (strictly owner-only)
+      match /products/{productId} {
+        // Owner-only single-document read and collection listing
+        allow get: if isOwner(storeId);
+        allow list: if isOwner(storeId);
+
+        // Owner-only creation with strict schema, ownership, and unit-pairing checks
+        allow create: if isOwner(storeId) &&
+          isValidProduct(request.resource.data, storeId, productId);
+
+        // Owner-only update with immutable id/storeId/createdAt and strict schema validation
+        allow update: if isOwner(storeId) &&
+          areImmutableFieldsUnchanged(['id', 'storeId', 'createdAt']) &&
+          isValidProduct(request.resource.data, storeId, productId);
+
+        // Owner can delete only products in their own store
+        allow delete: if isOwner(storeId);
+      }
     }
 
     // ===============================================================

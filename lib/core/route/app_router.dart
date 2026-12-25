@@ -8,8 +8,12 @@ import '../../features/auth/presentation/screens/sign_up_screen.dart';
 import '../../features/auth/presentation/screens/splash_screen.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
 import '../../features/home/presentation/screens/main_shell_screen.dart';
-import '../../features/home/presentation/screens/scan_placeholder_screen.dart';
 import '../../features/home/presentation/screens/tab_placeholder_screen.dart';
+import '../../features/products/domain/entities/product.dart';
+import '../../features/products/presentation/screens/product_form_screen.dart';
+import '../../features/products/presentation/screens/stock_screen.dart';
+import '../../features/scanner/domain/entities/scan_result.dart';
+import '../../features/scanner/presentation/screens/barcode_scanner_screen.dart';
 import '../../features/store_setup/presentation/screens/store_settings_screen.dart';
 import '../../features/store_setup/presentation/screens/store_setup_screen.dart';
 import 'app_routes.dart';
@@ -50,7 +54,15 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: AppRoutes.scan,
       name: AppRoutes.scanName,
-      builder: (context, state) => const ScanPlaceholderScreen(),
+      builder: (context, state) => BarcodeScannerScreen(
+        mode: state.extra as ScanMode? ?? ScanMode.lookup,
+      ),
+    ),
+    GoRoute(
+      path: AppRoutes.productForm,
+      name: AppRoutes.productFormName,
+      builder: (context, state) =>
+          ProductFormScreen(initialProduct: state.extra as Product?),
     ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) =>
@@ -70,13 +82,7 @@ final GoRouter appRouter = GoRouter(
             GoRoute(
               path: AppRoutes.stock,
               name: AppRoutes.stockName,
-              builder: (context, state) => TabPlaceholderScreen(
-                title: 'Stock',
-                subtitle:
-                    'Products, packaged & loose inventory, low-stock alerts.',
-                icon: Icons.inventory_2_outlined,
-                accentColor: context.colors.ochre,
-              ),
+              builder: (context, state) => const StockScreen(),
             ),
           ],
         ),

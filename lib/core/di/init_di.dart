@@ -14,6 +14,14 @@ import 'package:vayparpro/features/auth/domain/usecases/log_out_usecase.dart';
 import 'package:vayparpro/features/auth/domain/usecases/sign_in_usecase.dart';
 import 'package:vayparpro/features/auth/domain/usecases/sign_up_usecase.dart';
 import 'package:vayparpro/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:vayparpro/features/products/data/datasources/product_remote_data_source.dart';
+import 'package:vayparpro/features/products/data/repositories/product_repository_impl.dart';
+import 'package:vayparpro/features/products/domain/repositories/product_repository.dart';
+import 'package:vayparpro/features/products/domain/usecases/delete_product_usecase.dart';
+import 'package:vayparpro/features/products/domain/usecases/get_products_usecase.dart';
+import 'package:vayparpro/features/products/domain/usecases/save_product_usecase.dart';
+import 'package:vayparpro/features/products/domain/usecases/toggle_product_active_usecase.dart';
+import 'package:vayparpro/features/products/presentation/bloc/product_bloc.dart';
 import 'package:vayparpro/features/store_setup/data/datasources/store_setup_datasource.dart';
 import 'package:vayparpro/features/store_setup/data/repositories/store_setup_repository_impl.dart';
 import 'package:vayparpro/features/store_setup/domain/repositories/store_setup_repository.dart';
@@ -36,6 +44,7 @@ void initDi() {
 
   _initAuth();
   _initStoreSetup();
+  _initProducts();
 }
 
 void _initAuth() {
@@ -94,6 +103,41 @@ void _initStoreSetup() {
       () => StoreBloc(
         setStoreProfileUseCase: sl<SetStoreProfileUseCase>(),
         getStoreProfileUseCase: sl<GetStoreProfileUseCase>(),
+      ),
+    );
+}
+
+void _initProducts() {
+  sl
+    ..registerLazySingleton<ProductRemoteDataSource>(
+      () => ProductRemoteDataSourceImpl(
+        auth: sl<FirebaseAuth>(),
+        fireStore: sl<FirebaseFirestore>(),
+      ),
+    )
+    ..registerLazySingleton<ProductRepository>(
+      () => ProductRepositoryImpl(
+        remoteDataSource: sl<ProductRemoteDataSource>(),
+      ),
+    )
+    ..registerLazySingleton<GetProductsUseCase>(
+      () => GetProductsUseCase(sl<ProductRepository>()),
+    )
+    ..registerLazySingleton<SaveProductUseCase>(
+      () => SaveProductUseCase(sl<ProductRepository>()),
+    )
+    ..registerLazySingleton<ToggleProductActiveUseCase>(
+      () => ToggleProductActiveUseCase(sl<ProductRepository>()),
+    )
+    ..registerLazySingleton<DeleteProductUseCase>(
+      () => DeleteProductUseCase(sl<ProductRepository>()),
+    )
+    ..registerFactory<ProductBloc>(
+      () => ProductBloc(
+        getProductsUseCase: sl<GetProductsUseCase>(),
+        saveProductUseCase: sl<SaveProductUseCase>(),
+        toggleProductActiveUseCase: sl<ToggleProductActiveUseCase>(),
+        deleteProductUseCase: sl<DeleteProductUseCase>(),
       ),
     );
 }
