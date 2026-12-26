@@ -80,6 +80,7 @@ class Bill extends Equatable {
     this.storeId = '',
     required this.billNumber,
     this.status = BillStatus.completed,
+    this.customerId = '',
     this.customerName = '',
     this.customerPhone = '',
     required this.storeName,
@@ -111,6 +112,7 @@ class Bill extends Equatable {
   final String storeId;
   final String billNumber;
   final BillStatus status;
+  final String customerId;
   final String customerName;
   final String customerPhone;
   final String storeName;
@@ -231,6 +233,7 @@ class Bill extends Equatable {
     String? storeId,
     String? billNumber,
     BillStatus? status,
+    String? customerId,
     String? customerName,
     String? customerPhone,
     String? storeName,
@@ -262,6 +265,7 @@ class Bill extends Equatable {
       storeId: storeId ?? this.storeId,
       billNumber: billNumber ?? this.billNumber,
       status: status ?? this.status,
+      customerId: customerId ?? this.customerId,
       customerName: customerName ?? this.customerName,
       customerPhone: customerPhone ?? this.customerPhone,
       storeName: storeName ?? this.storeName,
@@ -296,6 +300,7 @@ class Bill extends Equatable {
     storeId,
     billNumber,
     status,
+    customerId,
     customerName,
     customerPhone,
     storeName,

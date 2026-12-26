@@ -19,6 +19,7 @@ import 'package:vayparpro/features/billing/data/repositories/billing_repository_
 import 'package:vayparpro/features/billing/domain/repositories/billing_repository.dart';
 import 'package:vayparpro/features/billing/domain/usecases/cancel_bill_usecase.dart';
 import 'package:vayparpro/features/billing/domain/usecases/complete_bill_usecase.dart';
+import 'package:vayparpro/features/billing/domain/usecases/get_bill_by_id_usecase.dart';
 import 'package:vayparpro/features/billing/domain/usecases/get_bills_usecase.dart';
 import 'package:vayparpro/features/billing/presentation/bloc/billing_bloc.dart';
 import 'package:vayparpro/features/inventory/data/datasources/inventory_remote_data_source.dart';
@@ -42,6 +43,14 @@ import 'package:vayparpro/features/store_setup/domain/repositories/store_setup_r
 import 'package:vayparpro/features/store_setup/domain/usecases/get_store_profile_usecase.dart';
 import 'package:vayparpro/features/store_setup/domain/usecases/set_store_profile_usecase.dart';
 import 'package:vayparpro/features/store_setup/presentation/bloc/store_setup_bloc.dart';
+import 'package:vayparpro/features/udhaar/data/datasources/udhaar_remote_data_source.dart';
+import 'package:vayparpro/features/udhaar/data/repositories/udhaar_repository_impl.dart';
+import 'package:vayparpro/features/udhaar/domain/repositories/udhaar_repository.dart';
+import 'package:vayparpro/features/udhaar/domain/usecases/get_customers_usecase.dart';
+import 'package:vayparpro/features/udhaar/domain/usecases/get_udhaar_entries_usecase.dart';
+import 'package:vayparpro/features/udhaar/domain/usecases/record_udhaar_entry_usecase.dart';
+import 'package:vayparpro/features/udhaar/domain/usecases/save_customer_usecase.dart';
+import 'package:vayparpro/features/udhaar/presentation/bloc/udhaar_bloc.dart';
 
 final GetIt sl = GetIt.instance;
 
@@ -61,6 +70,7 @@ void initDi() {
   _initProducts();
   _initInventory();
   _initBilling();
+  _initUdhaar();
   _initPrinter();
 }
 
@@ -202,6 +212,9 @@ void _initBilling() {
     ..registerLazySingleton<GetBillsUseCase>(
       () => GetBillsUseCase(sl<BillingRepository>()),
     )
+    ..registerLazySingleton<GetBillByIdUseCase>(
+      () => GetBillByIdUseCase(sl<BillingRepository>()),
+    )
     ..registerLazySingleton<CompleteBillUseCase>(
       () => CompleteBillUseCase(sl<BillingRepository>()),
     )
@@ -213,6 +226,42 @@ void _initBilling() {
         getBillsUseCase: sl<GetBillsUseCase>(),
         completeBillUseCase: sl<CompleteBillUseCase>(),
         cancelBillUseCase: sl<CancelBillUseCase>(),
+      ),
+    );
+}
+
+void _initUdhaar() {
+  sl
+    ..registerLazySingleton<UdhaarRemoteDataSource>(
+      () => UdhaarRemoteDataSourceImpl(
+        auth: sl<FirebaseAuth>(),
+        fireStore: sl<FirebaseFirestore>(),
+      ),
+    )
+    ..registerLazySingleton<UdhaarRepository>(
+      () => UdhaarRepositoryImpl(
+        remoteDataSource: sl<UdhaarRemoteDataSource>(),
+      ),
+    )
+    ..registerLazySingleton<GetCustomersUseCase>(
+      () => GetCustomersUseCase(sl<UdhaarRepository>()),
+    )
+    ..registerLazySingleton<SaveCustomerUseCase>(
+      () => SaveCustomerUseCase(sl<UdhaarRepository>()),
+    )
+    ..registerLazySingleton<GetUdhaarEntriesUseCase>(
+      () => GetUdhaarEntriesUseCase(sl<UdhaarRepository>()),
+    )
+    ..registerLazySingleton<RecordUdhaarEntryUseCase>(
+      () => RecordUdhaarEntryUseCase(sl<UdhaarRepository>()),
+    )
+    ..registerFactory<UdhaarBloc>(
+      () => UdhaarBloc(
+        getCustomersUseCase: sl<GetCustomersUseCase>(),
+        saveCustomerUseCase: sl<SaveCustomerUseCase>(),
+        getUdhaarEntriesUseCase: sl<GetUdhaarEntriesUseCase>(),
+        recordUdhaarEntryUseCase: sl<RecordUdhaarEntryUseCase>(),
+        getBillByIdUseCase: sl<GetBillByIdUseCase>(),
       ),
     );
 }

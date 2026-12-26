@@ -8,6 +8,7 @@ import 'package:vayparpro/features/billing/domain/usecases/complete_bill_usecase
 import 'package:vayparpro/features/billing/domain/usecases/get_bills_usecase.dart';
 import 'package:vayparpro/features/products/domain/entities/product.dart';
 import 'package:vayparpro/features/store_setup/domain/entities/store_profile.dart';
+import 'package:vayparpro/features/udhaar/domain/entities/customer.dart';
 
 part 'billing_event.dart';
 part 'billing_state.dart';
@@ -233,8 +234,9 @@ class BillingBloc extends Bloc<BillingEvent, BillingState> {
     final profile = event.storeProfile;
     final bill = Bill(
       billNumber: _generateBillNumber(now),
-      customerName: state.customerName,
-      customerPhone: state.customerPhone,
+      customerId: event.customerId,
+      customerName: event.customerName ?? state.customerName,
+      customerPhone: event.customerPhone ?? state.customerPhone,
       storeName: profile.storeName.trim().isEmpty
           ? 'My Store'
           : profile.storeName.trim(),
@@ -293,6 +295,8 @@ class BillingBloc extends Bloc<BillingEvent, BillingState> {
           customerPhone: '',
           lastCompletedBill: saved.bill,
           lastUpdatedProducts: saved.updatedProducts,
+          lastUpdatedCustomer: saved.updatedCustomer,
+          clearUpdatedCustomer: saved.updatedCustomer == null,
           successMessage: 'Bill ${saved.bill.billNumber} saved',
         ),
       ),
@@ -329,6 +333,8 @@ class BillingBloc extends Bloc<BillingEvent, BillingState> {
             bills: updated,
             lastCancelledBill: cancelled.bill,
             lastUpdatedProducts: cancelled.updatedProducts,
+            lastUpdatedCustomer: cancelled.updatedCustomer,
+            clearUpdatedCustomer: cancelled.updatedCustomer == null,
             successMessage: 'Bill cancelled & stock restored',
           ),
         );

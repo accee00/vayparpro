@@ -11,6 +11,7 @@ import 'features/billing/presentation/bloc/billing_bloc.dart';
 import 'features/inventory/presentation/bloc/inventory_bloc.dart';
 import 'features/products/presentation/bloc/product_bloc.dart';
 import 'features/store_setup/presentation/bloc/store_setup_bloc.dart';
+import 'features/udhaar/presentation/bloc/udhaar_bloc.dart';
 import 'firebase_options.dart';
 
 Future<void> main() async {
@@ -35,6 +36,7 @@ class MyApp extends StatelessWidget {
         BlocProvider<ProductBloc>(create: (_) => sl<ProductBloc>()),
         BlocProvider<InventoryBloc>(create: (_) => sl<InventoryBloc>()),
         BlocProvider<BillingBloc>(create: (_) => sl<BillingBloc>()),
+        BlocProvider<UdhaarBloc>(create: (_) => sl<UdhaarBloc>()),
       ],
       child: MaterialApp.router(
         title: 'VayparPro',

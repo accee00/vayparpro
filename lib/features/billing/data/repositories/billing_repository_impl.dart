@@ -41,6 +41,28 @@ class BillingRepositoryImpl implements BillingRepository {
   }
 
   @override
+  Future<Either<Failure, Bill?>> getBillById(String billId) async {
+    try {
+      final bill = await _remoteDataSource.getBillById(billId);
+      return right(bill);
+    } on FirebaseAuthException catch (e, st) {
+      logError('[getBillById] FirebaseAuthException(${e.code})', e, st);
+      return left(
+        const Failure(
+          'Please sign in again to view this bill.',
+          errorType: ErrorType.auth,
+        ),
+      );
+    } on FirebaseException catch (e, st) {
+      logError('[getBillById] FirebaseException(${e.code})', e, st);
+      return left(_mapFirebaseException(e));
+    } catch (e, st) {
+      logError('[getBillById] Unexpected error', e, st);
+      return left(const Failure('Something went wrong. Please try again.'));
+    }
+  }
+
+  @override
   Future<Either<Failure, CompleteBillResult>> completeBill({
     required Bill bill,
     required Map<String, Product> productsById,

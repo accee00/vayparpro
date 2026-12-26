@@ -15,6 +15,8 @@ import 'package:vayparpro/features/products/domain/entities/product.dart';
 import 'package:vayparpro/features/products/presentation/bloc/product_bloc.dart';
 import 'package:vayparpro/features/store_setup/domain/entities/store_profile.dart';
 import 'package:vayparpro/features/store_setup/presentation/bloc/store_setup_bloc.dart';
+import 'package:vayparpro/features/udhaar/domain/entities/customer.dart';
+import 'package:vayparpro/features/udhaar/presentation/bloc/udhaar_bloc.dart';
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key});
@@ -34,11 +36,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool _useStaticQr = false;
   bool _upiConfirmed = false;
   bool _submitted = false;
+  String _selectedCustomerId = '';
 
   @override
   void initState() {
     super.initState();
     final billState = context.read<BillingBloc>().state;
+    final udhaarBloc = context.read<UdhaarBloc>();
+    if (udhaarBloc.state.status == UdhaarStatus.initial) {
+      udhaarBloc.add(const LoadCustomers());
+    }
     _customerNameController.text = billState.customerName;
     _customerPhoneController.text = billState.customerPhone;
     _splitCashController.text = Product.formatQuantity(
@@ -120,6 +127,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     };
 
     _submitted = true;
+    final cleanName = _customerNameController.text.trim();
+    final cleanPhone = _customerPhoneController.text.trim();
     billingBloc.add(
       CompleteBillRequested(
         storeProfile: storeProfile,
@@ -129,6 +138,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         upiAmount: upi,
         udhaarAmount: udhaar,
         upiConfirmed: upi > 0 ? _upiConfirmed : false,
+        customerId: _selectedCustomerId,
+        customerName: cleanName,
+        customerPhone: cleanPhone,
       ),
     );
   }
@@ -152,6 +164,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           final productBloc = context.read<ProductBloc>();
           for (final updated in state.lastUpdatedProducts) {
             productBloc.add(ProductStockUpdated(updated));
+          }
+          final updatedCustomer = state.lastUpdatedCustomer;
+          if (updatedCustomer != null) {
+            context.read<UdhaarBloc>().add(CustomerSynced(updatedCustomer));
           }
           context.pushReplacement(
             AppRoutes.receipt,
@@ -611,6 +627,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Widget _buildUdhaarPanel(BuildContext context, {required double amount}) {
     final c = context.colors;
+    final customers = context.select<UdhaarBloc, List<Customer>>(
+      (bloc) => bloc.state.customers,
+    );
 
     return _PanelCard(
       children: [
@@ -635,13 +654,65 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
           ],
         ),
+        if (customers.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 32,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: customers.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 6),
+              itemBuilder: (context, index) {
+                final cust = customers[index];
+                final selected = _selectedCustomerId == cust.id;
+                return Material(
+                  color: selected ? c.udhaar : c.stage,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  child: InkWell(
+                    onTap: () => setState(() {
+                      _selectedCustomerId = cust.id;
+                      _customerNameController.text = cust.name;
+                      _customerPhoneController.text = cust.phone;
+                    }),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: selected ? c.udhaar : c.borderStrong,
+                        ),
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        cust.hasDue
+                            ? '${cust.name} (${Product.formatRupees(cust.totalDue)})'
+                            : cust.name,
+                        style: context.textTheme.labelSmall?.copyWith(
+                          color: selected ? Colors.white : c.textPrimary,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 11.5,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
         const SizedBox(height: 10),
         TextField(
           controller: _customerNameController,
           textCapitalization: TextCapitalization.words,
+          onChanged: (_) {
+            if (_selectedCustomerId.isNotEmpty) {
+              setState(() => _selectedCustomerId = '');
+            }
+          },
           decoration: const InputDecoration(
             labelText: 'Customer name *',
-            hintText: 'e.g. Rajesh Verma',
+            hintText: 'e.g. Ramesh Kumar',
           ),
         ),
         const SizedBox(height: 10),

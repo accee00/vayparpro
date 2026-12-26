@@ -1,6 +1,4 @@
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:vayparpro/core/extension/context_extension.dart';
 
 import '../../features/auth/presentation/screens/onboarding_screen.dart';
 import '../../features/auth/presentation/screens/sign_in_screen.dart';
@@ -13,7 +11,6 @@ import '../../features/billing/presentation/screens/checkout_screen.dart';
 import '../../features/billing/presentation/screens/receipt_screen.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
 import '../../features/home/presentation/screens/main_shell_screen.dart';
-import '../../features/home/presentation/screens/tab_placeholder_screen.dart';
 import '../../features/inventory/presentation/screens/stock_history_screen.dart';
 import '../../features/products/domain/entities/product.dart';
 import '../../features/products/presentation/screens/product_form_screen.dart';
@@ -22,6 +19,9 @@ import '../../features/scanner/domain/entities/scan_result.dart';
 import '../../features/scanner/presentation/screens/barcode_scanner_screen.dart';
 import '../../features/store_setup/presentation/screens/store_settings_screen.dart';
 import '../../features/store_setup/presentation/screens/store_setup_screen.dart';
+import '../../features/udhaar/domain/entities/customer.dart';
+import '../../features/udhaar/presentation/screens/customer_ledger_screen.dart';
+import '../../features/udhaar/presentation/screens/udhaar_screen.dart';
 import 'app_routes.dart';
 
 final GoRouter appRouter = GoRouter(
@@ -91,6 +91,12 @@ final GoRouter appRouter = GoRouter(
       name: AppRoutes.receiptName,
       builder: (context, state) => ReceiptScreen(bill: state.extra as Bill),
     ),
+    GoRoute(
+      path: AppRoutes.customerLedger,
+      name: AppRoutes.customerLedgerName,
+      builder: (context, state) =>
+          CustomerLedgerScreen(customer: state.extra as Customer),
+    ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) =>
           MainShellScreen(navigationShell: navigationShell),
@@ -118,13 +124,7 @@ final GoRouter appRouter = GoRouter(
             GoRoute(
               path: AppRoutes.udhaar,
               name: AppRoutes.udhaarName,
-              builder: (context, state) => TabPlaceholderScreen(
-                title: 'Udhaar',
-                subtitle:
-                    'Customer ledgers, outstanding credit, and repayments.',
-                icon: Icons.account_balance_wallet_outlined,
-                accentColor: context.colors.udhaar,
-              ),
+              builder: (context, state) => const UdhaarScreen(),
             ),
           ],
         ),

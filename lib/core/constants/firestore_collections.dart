@@ -6,4 +6,6 @@ class FirestoreCollections {
   static const String products = 'products';
   static const String stockMovements = 'stockMovements';
   static const String bills = 'bills';
+  static const String customers = 'customers';
+  static const String udhaarEntries = 'udhaarEntries';
 }

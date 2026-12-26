@@ -7,9 +7,15 @@ import 'package:vayparpro/features/billing/domain/repositories/billing_repositor
 import 'package:vayparpro/features/inventory/data/models/stock_movement_model.dart';
 import 'package:vayparpro/features/inventory/domain/entities/stock_movement.dart';
 import 'package:vayparpro/features/products/domain/entities/product.dart';
+import 'package:vayparpro/features/udhaar/data/models/customer_model.dart';
+import 'package:vayparpro/features/udhaar/data/models/udhaar_entry_model.dart';
+import 'package:vayparpro/features/udhaar/domain/entities/customer.dart';
+import 'package:vayparpro/features/udhaar/domain/entities/udhaar_entry.dart';
 
 abstract interface class BillingRemoteDataSource {
   Future<List<BillModel>> getBills();
+
+  Future<BillModel?> getBillById(String billId);
 
   Future<CompleteBillResult> completeBill({
     required Bill bill,
@@ -60,6 +66,18 @@ class BillingRemoteDataSourceImpl implements BillingRemoteDataSource {
           .doc(uid)
           .collection(FirestoreCollections.stockMovements);
 
+  CollectionReference<Map<String, dynamic>> _customersRef(String uid) =>
+      _fireStore
+          .collection(FirestoreCollections.stores)
+          .doc(uid)
+          .collection(FirestoreCollections.customers);
+
+  CollectionReference<Map<String, dynamic>> _udhaarEntriesRef(String uid) =>
+      _fireStore
+          .collection(FirestoreCollections.stores)
+          .doc(uid)
+          .collection(FirestoreCollections.udhaarEntries);
+
   @override
   Future<List<BillModel>> getBills() async {
     final uid = _requireUid();
@@ -78,6 +96,21 @@ class BillingRemoteDataSourceImpl implements BillingRemoteDataSource {
   }
 
   @override
+  Future<BillModel?> getBillById(String billId) async {
+    final cleanId = billId.trim();
+    if (cleanId.isEmpty) return null;
+    final uid = _requireUid();
+    final doc = await _billsRef(uid).doc(cleanId).get();
+    final data = doc.data();
+    if (!doc.exists || data == null) return null;
+    return BillModel.fromJson({
+      ...data,
+      'id': doc.id,
+      'storeId': data['storeId'] ?? uid,
+    });
+  }
+
+  @override
   Future<CompleteBillResult> completeBill({
     required Bill bill,
     required Map<String, Product> productsById,
@@ -86,10 +119,56 @@ class BillingRemoteDataSourceImpl implements BillingRemoteDataSource {
     final now = DateTime.now();
     final billRef = _billsRef(uid).doc();
 
+    // Resolve or create a customer document atomically when bill has udhaar.
+    Customer? updatedCustomer;
+    String resolvedCustomerId = bill.customerId.trim();
+    if (bill.udhaarAmount > 0.001) {
+      final cleanName = bill.customerName.trim();
+      final cleanPhone = Customer.normalizePhone(bill.customerPhone);
+      if (resolvedCustomerId.isNotEmpty) {
+        final existingSnap = await _customersRef(uid)
+            .doc(resolvedCustomerId)
+            .get();
+        if (existingSnap.exists && existingSnap.data() != null) {
+          final existing = CustomerModel.fromJson({
+            ...existingSnap.data()!,
+            'id': existingSnap.id,
+            'storeId': existingSnap.data()!['storeId'] ?? uid,
+          });
+          final nextDue = (existing.totalDue + bill.udhaarAmount)
+              .clamp(0, 100000000)
+              .toDouble();
+          updatedCustomer = existing.copyWith(
+            totalDue: nextDue,
+            lastActivityAt: now,
+            updatedAt: now,
+          );
+        } else {
+          resolvedCustomerId = '';
+        }
+      }
+
+      if (resolvedCustomerId.isEmpty && cleanName.isNotEmpty) {
+        final newCustomerRef = _customersRef(uid).doc();
+        resolvedCustomerId = newCustomerRef.id;
+        updatedCustomer = CustomerModel(
+          id: resolvedCustomerId,
+          storeId: uid,
+          name: cleanName,
+          phone: cleanPhone,
+          totalDue: bill.udhaarAmount.clamp(0, 100000000).toDouble(),
+          lastActivityAt: now,
+          createdAt: now,
+          updatedAt: now,
+        );
+      }
+    }
+
     final savedBill = BillModel.fromEntity(
       bill.copyWith(
         id: billRef.id,
         storeId: uid,
+        customerId: resolvedCustomerId,
         status: BillStatus.completed,
         createdAt: now,
         updatedAt: now,
@@ -98,6 +177,44 @@ class BillingRemoteDataSourceImpl implements BillingRemoteDataSource {
 
     final batch = _fireStore.batch();
     batch.set(billRef, savedBill.toJson());
+
+    if (updatedCustomer != null) {
+      final customerRef = _customersRef(uid).doc(updatedCustomer.id);
+      final isNewCustomer = updatedCustomer.createdAt == now;
+      if (isNewCustomer) {
+        batch.set(
+          customerRef,
+          CustomerModel.fromEntity(updatedCustomer).toJson(),
+        );
+      } else {
+        batch.update(customerRef, {
+          'totalDue': updatedCustomer.totalDue,
+          'lastActivityAt': Timestamp.fromDate(now),
+          'updatedAt': Timestamp.fromDate(now),
+        });
+      }
+
+      final prevDue = (updatedCustomer.totalDue - savedBill.udhaarAmount)
+          .clamp(0, 100000000)
+          .toDouble();
+      final entryRef = _udhaarEntriesRef(uid).doc();
+      final entry = UdhaarEntryModel(
+        id: entryRef.id,
+        storeId: uid,
+        customerId: updatedCustomer.id,
+        customerName: updatedCustomer.name,
+        type: UdhaarEntryType.credit,
+        amountDelta: savedBill.udhaarAmount,
+        previousDue: prevDue,
+        newDue: updatedCustomer.totalDue,
+        paymentMode: UdhaarPaymentMode.none,
+        billId: savedBill.id,
+        billNumber: savedBill.billNumber,
+        note: 'Bill ${savedBill.billNumber}',
+        createdAt: now,
+      );
+      batch.set(entryRef, entry.toJson());
+    }
 
     final updatedProducts = <Product>[];
     for (final item in savedBill.items) {
@@ -142,6 +259,7 @@ class BillingRemoteDataSourceImpl implements BillingRemoteDataSource {
     return CompleteBillResult(
       bill: savedBill,
       updatedProducts: updatedProducts,
+      updatedCustomer: updatedCustomer,
     );
   }
 
@@ -165,6 +283,55 @@ class BillingRemoteDataSourceImpl implements BillingRemoteDataSource {
       'cancelledAt': Timestamp.fromDate(now),
       'updatedAt': Timestamp.fromDate(now),
     });
+
+    Customer? updatedCustomer;
+    if (bill.udhaarAmount > 0.001 && bill.customerId.trim().isNotEmpty) {
+      final customerRef = _customersRef(uid).doc(bill.customerId.trim());
+      final snap = await customerRef.get();
+      if (snap.exists && snap.data() != null) {
+        final existing = CustomerModel.fromJson({
+          ...snap.data()!,
+          'id': snap.id,
+          'storeId': snap.data()!['storeId'] ?? uid,
+        });
+        final prevDue = existing.totalDue;
+        final nextDue = (prevDue - bill.udhaarAmount)
+            .clamp(0, 100000000)
+            .toDouble();
+        final actualDelta = nextDue - prevDue;
+        updatedCustomer = existing.copyWith(
+          totalDue: nextDue,
+          lastActivityAt: now,
+          updatedAt: now,
+        );
+        batch.update(customerRef, {
+          'totalDue': nextDue,
+          'lastActivityAt': Timestamp.fromDate(now),
+          'updatedAt': Timestamp.fromDate(now),
+        });
+        if (actualDelta != 0) {
+          final entryRef = _udhaarEntriesRef(uid).doc();
+          final entry = UdhaarEntryModel(
+            id: entryRef.id,
+            storeId: uid,
+            customerId: existing.id,
+            customerName: existing.name,
+            type: UdhaarEntryType.billCancel,
+            amountDelta: actualDelta,
+            previousDue: prevDue,
+            newDue: nextDue,
+            paymentMode: UdhaarPaymentMode.none,
+            billId: bill.id,
+            billNumber: bill.billNumber,
+            note: cleanReason.isEmpty
+                ? 'Cancelled ${bill.billNumber}'
+                : cleanReason,
+            createdAt: now,
+          );
+          batch.set(entryRef, entry.toJson());
+        }
+      }
+    }
 
     final updatedProducts = <Product>[];
     for (final item in bill.items) {
@@ -214,6 +381,7 @@ class BillingRemoteDataSourceImpl implements BillingRemoteDataSource {
         updatedAt: now,
       ),
       updatedProducts: updatedProducts,
+      updatedCustomer: updatedCustomer,
     );
   }
 }

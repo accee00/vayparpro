@@ -15,6 +15,7 @@ import 'package:vayparpro/features/billing/domain/entities/bill.dart';
 import 'package:vayparpro/features/billing/presentation/bloc/billing_bloc.dart';
 import 'package:vayparpro/features/billing/presentation/widgets/receipt_card.dart';
 import 'package:vayparpro/features/products/presentation/bloc/product_bloc.dart';
+import 'package:vayparpro/features/udhaar/presentation/bloc/udhaar_bloc.dart';
 
 class ReceiptScreen extends StatefulWidget {
   const ReceiptScreen({super.key, required this.bill});
@@ -117,6 +118,10 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
           final productBloc = context.read<ProductBloc>();
           for (final updated in state.lastUpdatedProducts) {
             productBloc.add(ProductStockUpdated(updated));
+          }
+          final updatedCustomer = state.lastUpdatedCustomer;
+          if (updatedCustomer != null) {
+            context.read<UdhaarBloc>().add(CustomerSynced(updatedCustomer));
           }
           showAppSnackBar(context, 'Bill cancelled & stock restored');
         } else if (state.status == BillingStatus.failure &&

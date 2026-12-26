@@ -94,6 +94,7 @@ service cloud.firestore {
     //   - billNumber: string (required, immutable, non-empty after trim, max 40 chars)
     //   - status: string (required, enum: 'completed' | 'cancelled';
     //             create must be 'completed', update must transition 'completed' -> 'cancelled')
+    //   - customerId: string (optional, immutable, empty allowed, max 128 chars)
     //   - customerName: string (optional, immutable, empty allowed, max 100 chars)
     //   - customerPhone: string (optional, immutable, empty allowed, max 20 chars)
     //   - storeName: string (required, immutable, non-empty after trim, max 120 chars)
@@ -121,6 +122,37 @@ service cloud.firestore {
     //   - createdAt: timestamp (required, immutable)
     //   - updatedAt: timestamp (required)
     //   - cancelledAt: timestamp | null (optional/nullable; must be absent or null on create)
+    //
+    // Subcollection: stores/{storeId}/customers
+    // Document ID: {customerId} (1..128 chars, must equal `id` field)
+    // Fields:
+    //   - id: string (required, immutable, 1..128 chars, must equal customerId)
+    //   - storeId: string (required, immutable, 1..128 chars, must equal storeId & request.auth.uid)
+    //   - name: string (required, non-empty after trim, max 120 chars)
+    //   - phone: string (required, empty allowed, max 20 chars)
+    //   - totalDue: number (required, 0..100000000)
+    //   - note: string (required, empty allowed, max 200 chars)
+    //   - lastActivityAt: timestamp (required)
+    //   - createdAt: timestamp (required, immutable)
+    //   - updatedAt: timestamp (required)
+    //
+    // Subcollection: stores/{storeId}/udhaarEntries
+    // Document ID: {entryId} (1..128 chars, must equal `id` field)
+    // Immutable append-only udhaar ledger (no update/delete).
+    // Fields:
+    //   - id: string (required, 1..128 chars, must equal entryId)
+    //   - storeId: string (required, 1..128 chars, must equal storeId & request.auth.uid)
+    //   - customerId: string (required, 1..128 chars)
+    //   - customerName: string (required, non-empty after trim, max 120 chars)
+    //   - type: string (required, enum: 'credit' | 'payment' | 'billCancel' | 'manualCredit')
+    //   - amountDelta: number (required, -100000000..100000000)
+    //   - previousDue: number (required, 0..100000000)
+    //   - newDue: number (required, 0..100000000)
+    //   - paymentMode: string (required, enum: 'none' | 'cash' | 'upi')
+    //   - billId: string (required, empty allowed, max 128 chars)
+    //   - billNumber: string (required, empty allowed, max 40 chars)
+    //   - note: string (required, empty allowed, max 200 chars)
+    //   - createdAt: timestamp (required)
     //
     // All other collections/paths are denied by default until explicitly modeled.
     //
@@ -537,7 +569,7 @@ service cloud.firestore {
       let k = d.keys();
       return k.hasOnly([
           'id', 'storeId', 'billNumber', 'status',
-          'customerName', 'customerPhone',
+          'customerId', 'customerName', 'customerPhone',
           'storeName', 'storePhone', 'storeAddress', 'storeGstin',
           'storeUpiId', 'storeUpiName', 'receiptFooter',
           'items',
@@ -559,6 +591,7 @@ service cloud.firestore {
         d.storeId == storeId &&
         d.billNumber is string && d.billNumber.size() <= 40 && d.billNumber.trim().size() >= 1 &&
         d.status in ['completed', 'cancelled'] &&
+        (!('customerId' in d) || (d.customerId is string && d.customerId.size() <= 128)) &&
         (!('customerName' in d) || (d.customerName is string && d.customerName.size() <= 100)) &&
         (!('customerPhone' in d) || (d.customerPhone is string && d.customerPhone.size() <= 20)) &&
         d.storeName is string && d.storeName.size() <= 120 && d.storeName.trim().size() >= 1 &&
@@ -585,6 +618,57 @@ service cloud.firestore {
         d.createdAt is timestamp &&
         d.updatedAt is timestamp &&
         (!('cancelledAt' in d) || d.cancelledAt == null || d.cancelledAt is timestamp);
+    }
+
+    // Strict schema & value validator for stores/{storeId}/customers/{customerId}
+    // Compact single keys() binding to stay well under CEL's 1,000-expression limit.
+    function isValidCustomer(d, storeId, customerId) {
+      let k = d.keys();
+      return k.hasOnly([
+          'id', 'storeId', 'name', 'phone', 'totalDue', 'note',
+          'lastActivityAt', 'createdAt', 'updatedAt'
+        ]) &&
+        k.hasAll([
+          'id', 'storeId', 'name', 'phone', 'totalDue', 'note',
+          'lastActivityAt', 'createdAt', 'updatedAt'
+        ]) &&
+        d.id is string && d.id == customerId && d.id.size() >= 1 && d.id.size() <= 128 &&
+        d.storeId is string && d.storeId == storeId &&
+        d.name is string && d.name.size() <= 120 && d.name.trim().size() >= 1 &&
+        d.phone is string && d.phone.size() <= 20 &&
+        d.note is string && d.note.size() <= 200 &&
+        d.totalDue is number && d.totalDue >= 0 && d.totalDue <= 100000000 &&
+        d.lastActivityAt is timestamp &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    // Strict schema & value validator for stores/{storeId}/udhaarEntries/{entryId}
+    function isValidUdhaarEntry(d, storeId, entryId) {
+      let k = d.keys();
+      return k.hasOnly([
+          'id', 'storeId', 'customerId', 'customerName', 'type',
+          'amountDelta', 'previousDue', 'newDue', 'paymentMode',
+          'billId', 'billNumber', 'note', 'createdAt'
+        ]) &&
+        k.hasAll([
+          'id', 'storeId', 'customerId', 'customerName', 'type',
+          'amountDelta', 'previousDue', 'newDue', 'paymentMode',
+          'billId', 'billNumber', 'note', 'createdAt'
+        ]) &&
+        d.id is string && d.id == entryId && d.id.size() >= 1 && d.id.size() <= 128 &&
+        d.storeId is string && d.storeId == storeId &&
+        d.customerId is string && d.customerId.size() >= 1 && d.customerId.size() <= 128 &&
+        d.customerName is string && d.customerName.size() <= 120 && d.customerName.trim().size() >= 1 &&
+        d.type in ['credit', 'payment', 'billCancel', 'manualCredit'] &&
+        d.amountDelta is number && d.amountDelta >= -100000000 && d.amountDelta <= 100000000 &&
+        d.previousDue is number && d.previousDue >= 0 && d.previousDue <= 100000000 &&
+        d.newDue is number && d.newDue >= 0 && d.newDue <= 100000000 &&
+        d.paymentMode in ['none', 'cash', 'upi'] &&
+        d.billId is string && d.billId.size() <= 128 &&
+        d.billNumber is string && d.billNumber.size() <= 40 &&
+        d.note is string && d.note.size() <= 200 &&
+        d.createdAt is timestamp;
     }
 
     // ===============================================================
@@ -696,6 +780,30 @@ service cloud.firestore {
 
         // Bills are never deleted; only cancelled for audit integrity
         allow delete: if false;
+      }
+
+      // Store udhaar customers subcollection (strictly owner-only; never deleted for ledger integrity)
+      match /customers/{customerId} {
+        allow get, list: if isOwner(storeId);
+
+        allow create: if isOwner(storeId) &&
+          isValidCustomer(request.resource.data, storeId, customerId);
+
+        allow update: if isOwner(storeId) &&
+          areImmutableFieldsUnchanged(['id', 'storeId', 'createdAt']) &&
+          isValidCustomer(request.resource.data, storeId, customerId);
+
+        allow delete: if false;
+      }
+
+      // Immutable append-only udhaar ledger entries (strictly owner-only)
+      match /udhaarEntries/{entryId} {
+        allow get, list: if isOwner(storeId);
+
+        allow create: if isOwner(storeId) &&
+          isValidUdhaarEntry(request.resource.data, storeId, entryId);
+
+        allow update, delete: if false;
       }
     }
 

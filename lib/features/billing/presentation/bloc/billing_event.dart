@@ -99,6 +99,9 @@ final class CompleteBillRequested extends BillingEvent {
     required this.upiAmount,
     required this.udhaarAmount,
     required this.upiConfirmed,
+    this.customerId = '',
+    this.customerName,
+    this.customerPhone,
   });
 
   final StoreProfile storeProfile;
@@ -108,6 +111,9 @@ final class CompleteBillRequested extends BillingEvent {
   final double upiAmount;
   final double udhaarAmount;
   final bool upiConfirmed;
+  final String customerId;
+  final String? customerName;
+  final String? customerPhone;
 
   @override
   List<Object?> get props => [
@@ -118,6 +124,9 @@ final class CompleteBillRequested extends BillingEvent {
     upiAmount,
     udhaarAmount,
     upiConfirmed,
+    customerId,
+    customerName,
+    customerPhone,
   ];
 }
 

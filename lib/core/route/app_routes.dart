@@ -34,6 +34,9 @@ class AppRoutes {
   static const String udhaar = '/udhaar';
   static const String udhaarName = 'udhaar';
 
+  static const String customerLedger = '/udhaar/ledger';
+  static const String customerLedgerName = 'customerLedger';
+
   static const String bills = '/bills';
   static const String billsName = 'bills';
 

@@ -37,6 +37,7 @@ class BillingState extends Equatable {
     this.lastCompletedBill,
     this.lastCancelledBill,
     this.lastUpdatedProducts = const [],
+    this.lastUpdatedCustomer,
     this.errorMessage,
     this.successMessage,
   });
@@ -53,6 +54,7 @@ class BillingState extends Equatable {
   final Bill? lastCompletedBill;
   final Bill? lastCancelledBill;
   final List<Product> lastUpdatedProducts;
+  final Customer? lastUpdatedCustomer;
   final String? errorMessage;
   final String? successMessage;
 
@@ -141,6 +143,8 @@ class BillingState extends Equatable {
     Bill? lastCompletedBill,
     Bill? lastCancelledBill,
     List<Product>? lastUpdatedProducts,
+    Customer? lastUpdatedCustomer,
+    bool clearUpdatedCustomer = false,
     String? errorMessage,
     String? successMessage,
   }) {
@@ -157,6 +161,9 @@ class BillingState extends Equatable {
       lastCompletedBill: lastCompletedBill ?? this.lastCompletedBill,
       lastCancelledBill: lastCancelledBill ?? this.lastCancelledBill,
       lastUpdatedProducts: lastUpdatedProducts ?? this.lastUpdatedProducts,
+      lastUpdatedCustomer: clearUpdatedCustomer
+          ? null
+          : (lastUpdatedCustomer ?? this.lastUpdatedCustomer),
       errorMessage: errorMessage,
       successMessage: successMessage,
     );
@@ -176,6 +183,7 @@ class BillingState extends Equatable {
     lastCompletedBill,
     lastCancelledBill,
     lastUpdatedProducts,
+    lastUpdatedCustomer,
     errorMessage,
     successMessage,
   ];
