@@ -7,6 +7,8 @@ list(APPEND FLUTTER_PLUGIN_LIST
   cloud_firestore
   firebase_auth
   firebase_storage
+  permission_handler_windows
+  print_bluetooth_thermal
   url_launcher_windows
   share_plus
 )

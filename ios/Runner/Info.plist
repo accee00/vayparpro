@@ -49,6 +49,10 @@
 	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Camera access is required to scan product barcodes for stock and billing.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Bluetooth access is required to connect to thermal receipt printers and print bills.</string>
+	<key>NSBluetoothPeripheralUsageDescription</key>
+	<string>Bluetooth access is required to connect to thermal receipt printers and print bills.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

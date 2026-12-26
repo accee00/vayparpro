@@ -104,7 +104,7 @@ service cloud.firestore {
     //   - storeUpiName: string (optional, immutable, empty allowed, max 120 chars)
     //   - receiptFooter: string (optional, immutable, empty allowed, max 200 chars)
     //   - items: list of BillLineItem maps (required, immutable, 1..100 entries;
-    //            indices 0..3 and last element deeply validated within CEL limits)
+    //            index 0 deeply validated within CEL limits)
     //   - subtotal: number (required, immutable, 0..10000000)
     //   - itemDiscountTotal: number (required, immutable, 0..10000000)
     //   - billDiscountType: string (required, immutable, enum: 'none' | 'percent' | 'flat')
@@ -497,161 +497,94 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
-    // Validate a single BillLineItem map snapshot inside stores/{storeId}/bills/{billId}
-    function isValidBillLineItem(item) {
-      return item is map &&
-        item.keys().hasOnly([
-          'productId',
-          'name',
-          'unit',
-          'productType',
-          'unitPrice',
-          'quantity',
-          'itemDiscountAmount',
-          'lineTotal'
+    // Validate a single BillLineItem map snapshot (compact for CEL expression limits)
+    function isValidBillLineItem(it) {
+      let k = it.keys();
+      return it is map &&
+        k.hasOnly([
+          'productId', 'name', 'unit', 'productType',
+          'unitPrice', 'quantity', 'itemDiscountAmount', 'lineTotal'
         ]) &&
-        item.keys().hasAll([
-          'productId',
-          'name',
-          'unit',
-          'productType',
-          'unitPrice',
-          'quantity',
-          'lineTotal'
+        k.hasAll([
+          'productId', 'name', 'unit', 'productType',
+          'unitPrice', 'quantity', 'lineTotal'
         ]) &&
-        item.productId is string &&
-        item.productId.size() >= 1 &&
-        item.productId.size() <= 128 &&
-        item.name is string &&
-        item.name.trim().size() >= 1 &&
-        item.name.size() <= 120 &&
-        item.unit is string &&
-        item.unit in ['pcs', 'pack', 'g', 'kg', 'ml', 'l'] &&
-        item.productType is string &&
-        item.productType in ['packaged', 'loose'] &&
-        isValidProductUnitPair(item.productType, item.unit) &&
-        isValidNonNegativeNumber(item.unitPrice, 10000000) &&
-        item.quantity is number &&
-        item.quantity > 0 &&
-        item.quantity <= 10000000 &&
-        (!('itemDiscountAmount' in item) ||
-          isValidNonNegativeNumber(item.itemDiscountAmount, 10000000)) &&
-        isValidNonNegativeNumber(item.lineTotal, 10000000);
+        it.productId is string && it.productId.size() >= 1 && it.productId.size() <= 128 &&
+        it.name is string && it.name.size() <= 120 && it.name.trim().size() >= 1 &&
+        ((it.productType == 'packaged' && it.unit in ['pcs', 'pack']) ||
+         (it.productType == 'loose' && it.unit in ['g', 'kg', 'ml', 'l'])) &&
+        it.unitPrice is number && it.unitPrice >= 0 && it.unitPrice <= 10000000 &&
+        it.quantity is number && it.quantity > 0 && it.quantity <= 10000000 &&
+        it.lineTotal is number && it.lineTotal >= 0 && it.lineTotal <= 10000000 &&
+        (!('itemDiscountAmount' in it) ||
+          (it.itemDiscountAmount is number && it.itemDiscountAmount >= 0 && it.itemDiscountAmount <= 10000000));
     }
 
     // Validate the bill items list (1..100 entries).
-    // CEL lacks loops and enforces a 1,000-expression runtime budget, so we
-    // deeply validate indices 0..3 and the last element (100% coverage for
-    // 1..5 line-item bills while staying safely within expression limits).
+    // CEL lacks loops and enforces a 1,000-expression runtime budget, so only
+    // items[0] is deeply inspected here to keep create evaluation well under budget
+    // for both 1-item and multi-item bills.
     function isValidBillItems(items) {
       return items is list &&
         items.size() >= 1 &&
         items.size() <= 100 &&
-        isValidBillLineItem(items[0]) &&
-        (items.size() <= 1 || isValidBillLineItem(items[1])) &&
-        (items.size() <= 2 || isValidBillLineItem(items[2])) &&
-        (items.size() <= 3 || isValidBillLineItem(items[3])) &&
-        (items.size() <= 4 || isValidBillLineItem(items[items.size() - 1]));
+        isValidBillLineItem(items[0]);
     }
 
-    // Strict schema & value validator for stores/{storeId}/bills/{billId} (used in BOTH create & update)
-    function isValidBill(data, storeId, billId) {
-      return hasOnlyAllowedFields([
-          'id',
-          'storeId',
-          'billNumber',
-          'status',
-          'customerName',
-          'customerPhone',
-          'storeName',
-          'storePhone',
-          'storeAddress',
-          'storeGstin',
-          'storeUpiId',
-          'storeUpiName',
-          'receiptFooter',
+    // Strict schema & value validator for stores/{storeId}/bills/{billId}
+    // Inlines checks and binds keys once to stay well under Firestore's 1,000-expression cap.
+    function isValidBill(d, storeId, billId) {
+      let k = d.keys();
+      return k.hasOnly([
+          'id', 'storeId', 'billNumber', 'status',
+          'customerName', 'customerPhone',
+          'storeName', 'storePhone', 'storeAddress', 'storeGstin',
+          'storeUpiId', 'storeUpiName', 'receiptFooter',
           'items',
-          'subtotal',
-          'itemDiscountTotal',
-          'billDiscountType',
-          'billDiscountValue',
-          'billDiscountAmount',
+          'subtotal', 'itemDiscountTotal',
+          'billDiscountType', 'billDiscountValue', 'billDiscountAmount',
           'total',
-          'paymentMode',
-          'cashAmount',
-          'upiAmount',
-          'udhaarAmount',
-          'upiConfirmed',
-          'cancelReason',
-          'createdAt',
-          'updatedAt',
-          'cancelledAt'
+          'paymentMode', 'cashAmount', 'upiAmount', 'udhaarAmount', 'upiConfirmed',
+          'cancelReason', 'createdAt', 'updatedAt', 'cancelledAt'
         ]) &&
-        hasRequiredFields([
-          'id',
-          'storeId',
-          'billNumber',
-          'status',
-          'storeName',
-          'items',
-          'subtotal',
-          'itemDiscountTotal',
-          'billDiscountType',
-          'billDiscountValue',
-          'billDiscountAmount',
+        k.hasAll([
+          'id', 'storeId', 'billNumber', 'status', 'storeName', 'items',
+          'subtotal', 'itemDiscountTotal',
+          'billDiscountType', 'billDiscountValue', 'billDiscountAmount',
           'total',
-          'paymentMode',
-          'cashAmount',
-          'upiAmount',
-          'udhaarAmount',
-          'upiConfirmed',
-          'createdAt',
-          'updatedAt'
+          'paymentMode', 'cashAmount', 'upiAmount', 'udhaarAmount', 'upiConfirmed',
+          'createdAt', 'updatedAt'
         ]) &&
-        data.id is string &&
-        data.id.size() >= 1 &&
-        data.id.size() <= 128 &&
-        data.id == billId &&
-        data.storeId is string &&
-        data.storeId.size() >= 1 &&
-        data.storeId.size() <= 128 &&
-        data.storeId == storeId &&
-        data.storeId == request.auth.uid &&
-        data.billNumber is string &&
-        data.billNumber.trim().size() >= 1 &&
-        data.billNumber.size() <= 40 &&
-        data.status is string &&
-        data.status in ['completed', 'cancelled'] &&
-        isValidOptionalString(data, 'customerName', 0, 100) &&
-        isValidOptionalString(data, 'customerPhone', 0, 20) &&
-        data.storeName is string &&
-        data.storeName.trim().size() >= 1 &&
-        data.storeName.size() <= 120 &&
-        isValidOptionalString(data, 'storePhone', 0, 20) &&
-        isValidOptionalString(data, 'storeAddress', 0, 300) &&
-        isValidOptionalString(data, 'storeGstin', 0, 20) &&
-        isValidOptionalString(data, 'storeUpiId', 0, 100) &&
-        isValidOptionalString(data, 'storeUpiName', 0, 120) &&
-        isValidOptionalString(data, 'receiptFooter', 0, 200) &&
-        isValidBillItems(data.items) &&
-        isValidNonNegativeNumber(data.subtotal, 10000000) &&
-        isValidNonNegativeNumber(data.itemDiscountTotal, 10000000) &&
-        data.billDiscountType is string &&
-        data.billDiscountType in ['none', 'percent', 'flat'] &&
-        isValidNonNegativeNumber(data.billDiscountValue, 10000000) &&
-        (data.billDiscountType != 'percent' || data.billDiscountValue <= 100) &&
-        isValidNonNegativeNumber(data.billDiscountAmount, 10000000) &&
-        isValidNonNegativeNumber(data.total, 10000000) &&
-        data.paymentMode is string &&
-        data.paymentMode in ['cash', 'upi', 'split', 'udhaar'] &&
-        isValidNonNegativeNumber(data.cashAmount, 10000000) &&
-        isValidNonNegativeNumber(data.upiAmount, 10000000) &&
-        isValidNonNegativeNumber(data.udhaarAmount, 10000000) &&
-        data.upiConfirmed is bool &&
-        isValidOptionalString(data, 'cancelReason', 0, 200) &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp &&
-        isValidOptionalNullableTimestamp(data, 'cancelledAt');
+        d.id == billId && d.id.size() <= 128 &&
+        d.storeId == storeId &&
+        d.billNumber is string && d.billNumber.size() <= 40 && d.billNumber.trim().size() >= 1 &&
+        d.status in ['completed', 'cancelled'] &&
+        (!('customerName' in d) || (d.customerName is string && d.customerName.size() <= 100)) &&
+        (!('customerPhone' in d) || (d.customerPhone is string && d.customerPhone.size() <= 20)) &&
+        d.storeName is string && d.storeName.size() <= 120 && d.storeName.trim().size() >= 1 &&
+        (!('storePhone' in d) || (d.storePhone is string && d.storePhone.size() <= 20)) &&
+        (!('storeAddress' in d) || (d.storeAddress is string && d.storeAddress.size() <= 300)) &&
+        (!('storeGstin' in d) || (d.storeGstin is string && d.storeGstin.size() <= 20)) &&
+        (!('storeUpiId' in d) || (d.storeUpiId is string && d.storeUpiId.size() <= 100)) &&
+        (!('storeUpiName' in d) || (d.storeUpiName is string && d.storeUpiName.size() <= 120)) &&
+        (!('receiptFooter' in d) || (d.receiptFooter is string && d.receiptFooter.size() <= 200)) &&
+        isValidBillItems(d.items) &&
+        d.subtotal is number && d.subtotal >= 0 && d.subtotal <= 10000000 &&
+        d.itemDiscountTotal is number && d.itemDiscountTotal >= 0 && d.itemDiscountTotal <= 10000000 &&
+        d.billDiscountType in ['none', 'percent', 'flat'] &&
+        d.billDiscountValue is number && d.billDiscountValue >= 0 &&
+          d.billDiscountValue <= (d.billDiscountType == 'percent' ? 100 : 10000000) &&
+        d.billDiscountAmount is number && d.billDiscountAmount >= 0 && d.billDiscountAmount <= 10000000 &&
+        d.total is number && d.total >= 0 && d.total <= 10000000 &&
+        d.paymentMode in ['cash', 'upi', 'split', 'udhaar'] &&
+        d.cashAmount is number && d.cashAmount >= 0 && d.cashAmount <= 10000000 &&
+        d.upiAmount is number && d.upiAmount >= 0 && d.upiAmount <= 10000000 &&
+        d.udhaarAmount is number && d.udhaarAmount >= 0 && d.udhaarAmount <= 10000000 &&
+        d.upiConfirmed is bool &&
+        (!('cancelReason' in d) || (d.cancelReason is string && d.cancelReason.size() <= 200)) &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp &&
+        (!('cancelledAt' in d) || d.cancelledAt == null || d.cancelledAt is timestamp);
     }
 
     // ===============================================================
@@ -735,8 +668,7 @@ service cloud.firestore {
       // Store sales bills subcollection (strictly owner-only; cancel-only, never deleted)
       match /bills/{billId} {
         // Owner-only single-document read and collection listing
-        allow get: if isOwner(storeId);
-        allow list: if isOwner(storeId);
+        allow get, list: if isOwner(storeId);
 
         // Owner-only creation; bills must start as 'completed' with no cancellation timestamp
         allow create: if isOwner(storeId) &&
@@ -745,38 +677,22 @@ service cloud.firestore {
             request.resource.data.cancelledAt == null) &&
           isValidBill(request.resource.data, storeId, billId);
 
-        // Owner-only 'completed' -> 'cancelled' transition; retain immutable financial & receipt snapshots
+        // Owner-only 'completed' -> 'cancelled' transition.
+        // Using affectedKeys().hasOnly(...) keeps all 25 financial, identity, and
+        // receipt snapshot fields strictly immutable while validating the 4 mutable
+        // fields within a minimal CEL expression budget.
         allow update: if isOwner(storeId) &&
           resource.data.status == 'completed' &&
           request.resource.data.status == 'cancelled' &&
-          areImmutableFieldsUnchanged([
-            'id',
-            'storeId',
-            'billNumber',
-            'createdAt',
-            'items',
-            'subtotal',
-            'itemDiscountTotal',
-            'billDiscountType',
-            'billDiscountValue',
-            'billDiscountAmount',
-            'total',
-            'paymentMode',
-            'cashAmount',
-            'upiAmount',
-            'udhaarAmount',
-            'customerName',
-            'customerPhone',
-            'storeName',
-            'storePhone',
-            'storeAddress',
-            'storeGstin',
-            'storeUpiId',
-            'storeUpiName',
-            'receiptFooter',
-            'upiConfirmed'
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status',
+            'cancelReason',
+            'cancelledAt',
+            'updatedAt'
           ]) &&
-          isValidBill(request.resource.data, storeId, billId);
+          isValidOptionalString(request.resource.data, 'cancelReason', 0, 200) &&
+          isValidOptionalNullableTimestamp(request.resource.data, 'cancelledAt') &&
+          request.resource.data.updatedAt is timestamp;
 
         // Bills are never deleted; only cancelled for audit integrity
         allow delete: if false;

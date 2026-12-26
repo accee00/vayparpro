@@ -1,6 +1,10 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vayparpro/core/di/init_di.dart';
 import 'package:vayparpro/core/extension/context_extension.dart';
+import 'package:vayparpro/core/services/printer/printer_device.dart';
+import 'package:vayparpro/core/services/printer/printer_settings_sheet.dart';
+import 'package:vayparpro/core/services/printer/thermal_printer_service.dart';
 import 'package:vayparpro/core/theme/app_radius.dart';
 import 'package:vayparpro/core/utils/app_snackbar.dart';
 import 'package:vayparpro/core/utils/validators.dart';
@@ -444,6 +448,23 @@ class _StoreSettingsScreenState extends State<StoreSettingsScreen> {
               onChanged: (v) => setState(
                 () => _profile = _profile.copyWith(includeUpiOnReceipt: v),
               ),
+            ),
+            Divider(height: 1, color: c.border),
+            ValueListenableBuilder<PrinterDevice?>(
+              valueListenable: sl<ThermalPrinterService>().connectedDevice,
+              builder: (context, device, _) {
+                return _ProfileRow(
+                  icon: Icons.print_outlined,
+                  label: 'Thermal printer',
+                  value: device != null ? device.displayName : 'Not connected',
+                  isPlaceholder: device == null,
+                  accentColor: device != null ? c.cash : null,
+                  onTap: () => showPrinterSettingsSheet(
+                    context,
+                    storeName: _profile.storeName,
+                  ),
+                );
+              },
             ),
           ],
         ),

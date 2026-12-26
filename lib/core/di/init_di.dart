@@ -26,6 +26,7 @@ import 'package:vayparpro/features/inventory/data/repositories/inventory_reposit
 import 'package:vayparpro/features/inventory/domain/repositories/inventory_repository.dart';
 import 'package:vayparpro/features/inventory/domain/usecases/adjust_stock_usecase.dart';
 import 'package:vayparpro/features/inventory/domain/usecases/get_stock_movements_usecase.dart';
+import 'package:vayparpro/core/services/printer/thermal_printer_service.dart';
 import 'package:vayparpro/features/inventory/presentation/bloc/inventory_bloc.dart';
 import 'package:vayparpro/features/products/data/datasources/product_remote_data_source.dart';
 import 'package:vayparpro/features/products/data/repositories/product_repository_impl.dart';
@@ -60,6 +61,7 @@ void initDi() {
   _initProducts();
   _initInventory();
   _initBilling();
+  _initPrinter();
 }
 
 void _initAuth() {
@@ -213,4 +215,10 @@ void _initBilling() {
         cancelBillUseCase: sl<CancelBillUseCase>(),
       ),
     );
+}
+
+void _initPrinter() {
+  sl.registerLazySingleton<ThermalPrinterService>(
+    () => ThermalPrinterService(),
+  );
 }

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/di/init_di.dart';
 import 'core/route/app_router.dart';
+import 'core/services/printer/thermal_printer_service.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/presentation/bloc/auth_bloc.dart';
 import 'features/billing/presentation/bloc/billing_bloc.dart';
@@ -16,6 +17,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   initDi();
+  await sl<ThermalPrinterService>().init();
   runApp(const MyApp());
 }
 

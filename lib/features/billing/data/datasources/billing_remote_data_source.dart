@@ -63,11 +63,8 @@ class BillingRemoteDataSourceImpl implements BillingRemoteDataSource {
   @override
   Future<List<BillModel>> getBills() async {
     final uid = _requireUid();
-    final snapshot = await _billsRef(uid)
-        .orderBy('createdAt', descending: true)
-        .limit(200)
-        .get();
-    return snapshot.docs
+    final snapshot = await _billsRef(uid).get();
+    final bills = snapshot.docs
         .map(
           (doc) => BillModel.fromJson({
             ...doc.data(),
@@ -76,6 +73,8 @@ class BillingRemoteDataSourceImpl implements BillingRemoteDataSource {
           }),
         )
         .toList();
+    bills.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return bills.length > 200 ? bills.sublist(0, 200) : bills;
   }
 
   @override

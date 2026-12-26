@@ -1,18 +1,19 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:vayparpro/core/constants/app_icons.dart';
 import 'package:vayparpro/core/extension/context_extension.dart';
 import 'package:vayparpro/core/route/app_routes.dart';
 import 'package:vayparpro/core/theme/app_radius.dart';
 import 'package:vayparpro/core/utils/app_snackbar.dart';
 import 'package:vayparpro/core/utils/validators.dart';
-import 'package:vayparpro/core/widgets/app_svg_icon.dart';
 import 'package:vayparpro/core/widgets/app_text_field.dart';
 import 'package:vayparpro/features/auth/presentation/widgets/auth_primary_button.dart';
-import 'package:vayparpro/features/auth/presentation/widgets/dot_grid_painter.dart';
+import 'package:vayparpro/features/inventory/presentation/widgets/adjust_stock_sheet.dart';
 import 'package:vayparpro/features/products/domain/entities/product.dart';
 import 'package:vayparpro/features/products/presentation/bloc/product_bloc.dart';
+import 'package:vayparpro/features/products/presentation/widgets/product_barcode_section.dart';
+import 'package:vayparpro/features/products/presentation/widgets/product_form_primitives.dart';
+import 'package:vayparpro/features/products/presentation/widgets/product_live_price_card.dart';
 import 'package:vayparpro/features/scanner/domain/entities/scan_result.dart';
 
 /// Full-screen Add / Edit Product form supporting packaged & loose goods,
@@ -114,7 +115,21 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   double _parseDouble(TextEditingController c) =>
       double.tryParse(c.text.trim()) ?? 0;
 
+  Product get _latestStoredProduct {
+    final initial = widget.initialProduct;
+    if (initial == null || initial.id.isEmpty) {
+      return initial ?? _draftProduct;
+    }
+    for (final p in context.read<ProductBloc>().state.products) {
+      if (p.id == initial.id) return p;
+    }
+    return initial;
+  }
+
   Product get _draftProduct {
+    final stock = _isEditing
+        ? _latestStoredProduct.stockQuantity
+        : _parseDouble(_stockController);
     return Product(
       id: widget.initialProduct?.id ?? '',
       storeId: widget.initialProduct?.storeId ?? '',
@@ -130,7 +145,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       discountValue: _discountType == DiscountType.none
           ? 0
           : _parseDouble(_discountController),
-      stockQuantity: _parseDouble(_stockController),
+      stockQuantity: stock,
       lowStockThreshold: _parseDouble(_lowStockController),
       isActive: _isActive,
       imageUrl: widget.initialProduct?.imageUrl ?? '',
@@ -416,200 +431,24 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              _LivePriceCard(draft: _draftProduct),
+                              ProductLivePriceCard(draft: _draftProduct),
                               const SizedBox(height: 18),
-                              _SectionHeader(
+                              ProductSectionHeader(
                                 'BARCODE SCAN (${_barcodes.length}/20)',
                               ),
                               const SizedBox(height: 8),
-                              _SectionCard(
-                                children: [
-                                  Row(
-                                    crossAxisAlignment: CrossAxisAlignment.end,
-                                    children: [
-                                      Expanded(
-                                        child: AppTextField(
-                                          label: 'Scan or enter barcode',
-                                          controller: _barcodeInputController,
-                                          hint: 'EAN-13, UPC, Code 128…',
-                                          textInputAction: TextInputAction.done,
-                                          onSubmitted: (_) => _addBarcode(),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      SizedBox(
-                                        height: 46,
-                                        child: OutlinedButton(
-                                          onPressed: _addBarcode,
-                                          style: OutlinedButton.styleFrom(
-                                            foregroundColor: c.textPrimary,
-                                            backgroundColor: c.stage,
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 12,
-                                            ),
-                                            side: BorderSide(
-                                              color: c.borderStrong,
-                                              width: 1,
-                                            ),
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(
-                                                    AppRadius.md,
-                                                  ),
-                                            ),
-                                          ),
-                                          child: const Text(
-                                            'Add',
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Tooltip(
-                                        message: 'Open camera scanner',
-                                        child: Material(
-                                          color: c.cash.withValues(
-                                            alpha: context.isDarkMode
-                                                ? 0.16
-                                                : 0.11,
-                                          ),
-                                          borderRadius: BorderRadius.circular(
-                                            AppRadius.md,
-                                          ),
-                                          child: InkWell(
-                                            onTap: _scanBarcode,
-                                            borderRadius: BorderRadius.circular(
-                                              AppRadius.md,
-                                            ),
-                                            child: Container(
-                                              height: 46,
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 12,
-                                                  ),
-                                              decoration: BoxDecoration(
-                                                border: Border.all(
-                                                  color: c.cash.withValues(
-                                                    alpha: context.isDarkMode
-                                                        ? 0.50
-                                                        : 0.42,
-                                                  ),
-                                                ),
-                                                borderRadius:
-                                                    BorderRadius.circular(
-                                                      AppRadius.md,
-                                                    ),
-                                              ),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  AppSvgIcon(
-                                                    AppIcons.scan,
-                                                    size: 19,
-                                                    color: c.cash,
-                                                  ),
-                                                  const SizedBox(width: 6),
-                                                  Text(
-                                                    'Scan',
-                                                    style: context
-                                                        .textTheme
-                                                        .labelMedium
-                                                        ?.copyWith(
-                                                          color: c.cash,
-                                                          fontWeight:
-                                                              FontWeight.w700,
-                                                          fontSize: 13,
-                                                        ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  if (_barcodes.isNotEmpty) ...[
-                                    const SizedBox(height: 12),
-                                    Wrap(
-                                      spacing: 6,
-                                      runSpacing: 6,
-                                      children: [
-                                        for (final code in _barcodes)
-                                          Container(
-                                            padding: const EdgeInsets.fromLTRB(
-                                              9,
-                                              5,
-                                              4,
-                                              5,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: c.stage,
-                                              border: Border.all(
-                                                color: c.borderStrong,
-                                                width: 1,
-                                              ),
-                                              borderRadius:
-                                                  BorderRadius.circular(
-                                                    AppRadius.sm,
-                                                  ),
-                                            ),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Icon(
-                                                  Icons.qr_code_rounded,
-                                                  size: 13,
-                                                  color: c.textSecondary,
-                                                ),
-                                                const SizedBox(width: 5),
-                                                Text(
-                                                  code,
-                                                  style: context
-                                                      .textTheme
-                                                      .labelSmall
-                                                      ?.copyWith(
-                                                        color: c.textPrimary,
-                                                        fontWeight:
-                                                            FontWeight.w600,
-                                                        fontSize: 11.5,
-                                                        fontFeatures: const [
-                                                          FontFeature.tabularFigures(),
-                                                        ],
-                                                      ),
-                                                ),
-                                                const SizedBox(width: 2),
-                                                InkWell(
-                                                  onTap: () => setState(
-                                                    () =>
-                                                        _barcodes.remove(code),
-                                                  ),
-                                                  borderRadius:
-                                                      BorderRadius.circular(3),
-                                                  child: Padding(
-                                                    padding:
-                                                        const EdgeInsets.all(2),
-                                                    child: Icon(
-                                                      Icons.close_rounded,
-                                                      size: 13,
-                                                      color: c.textTertiary,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ],
-                                ],
+                              ProductBarcodeSection(
+                                controller: _barcodeInputController,
+                                barcodes: _barcodes,
+                                onAdd: _addBarcode,
+                                onScan: _scanBarcode,
+                                onRemove: (code) =>
+                                    setState(() => _barcodes.remove(code)),
                               ),
                               const SizedBox(height: 18),
-                              const _SectionHeader('BASIC DETAILS'),
+                              const ProductSectionHeader('BASIC DETAILS'),
                               const SizedBox(height: 8),
-                              _SectionCard(
+                              ProductSectionCard(
                                 children: [
                                   AppTextField(
                                     label: 'Product name *',
@@ -652,7 +491,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                                       children: [
                                         for (final cat
                                             in suggestedCategories) ...[
-                                          _SelectChip(
+                                          ProductSelectChip(
                                             label: cat,
                                             selected:
                                                 _categoryController.text
@@ -672,11 +511,11 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                                 ],
                               ),
                               const SizedBox(height: 18),
-                              const _SectionHeader('TYPE & UNIT'),
+                              const ProductSectionHeader('TYPE & UNIT'),
                               const SizedBox(height: 8),
-                              _SectionCard(
+                              ProductSectionCard(
                                 children: [
-                                  _SegmentedToggle<ProductType>(
+                                  ProductSegmentedToggle<ProductType>(
                                     values: ProductType.values,
                                     selected: _productType,
                                     labelOf: (t) => t.label,
@@ -690,7 +529,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                                       for (final u in ProductUnit.unitsFor(
                                         _productType,
                                       ))
-                                        _SelectChip(
+                                        ProductSelectChip(
                                           label: '${u.label} (${u.symbol})',
                                           selected: _unit == u,
                                           onTap: () =>
@@ -712,9 +551,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                                 ],
                               ),
                               const SizedBox(height: 18),
-                              const _SectionHeader('PRICING & DISCOUNT'),
+                              const ProductSectionHeader('PRICING & DISCOUNT'),
                               const SizedBox(height: 8),
-                              _SectionCard(
+                              ProductSectionCard(
                                 children: [
                                   Row(
                                     crossAxisAlignment:
@@ -779,7 +618,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                                         ),
                                   ),
                                   const SizedBox(height: 6),
-                                  _SegmentedToggle<DiscountType>(
+                                  ProductSegmentedToggle<DiscountType>(
                                     values: DiscountType.values,
                                     selected: _discountType,
                                     labelOf: (d) => d == DiscountType.none
@@ -818,44 +657,66 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                                 ],
                               ),
                               const SizedBox(height: 18),
-                              const _SectionHeader('STOCK & STATUS'),
+                              const ProductSectionHeader('STOCK & STATUS'),
                               const SizedBox(height: 8),
-                              _SectionCard(
+                              ProductSectionCard(
                                 children: [
-                                  Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Expanded(
-                                        child: AppTextField(
-                                          label: _isEditing
-                                              ? 'Current stock (${_unit.symbol})'
-                                              : 'Opening stock (${_unit.symbol})',
-                                          controller: _stockController,
-                                          hint: '0',
-                                          keyboardType:
-                                              TextInputType.numberWithOptions(
-                                                decimal: _unit.allowsFraction,
-                                              ),
-                                          onChanged: (_) => setState(() {}),
-                                          validator: _validateStock,
-                                        ),
+                                  if (_isEditing) ...[
+                                    ReadOnlyStockField(
+                                      product: _latestStoredProduct,
+                                      unitSymbol: _unit.symbol,
+                                      onAdjust: () => showAdjustStockSheet(
+                                        context,
+                                        product: _latestStoredProduct,
                                       ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: AppTextField(
-                                          label: 'Low alert (${_unit.symbol})',
-                                          controller: _lowStockController,
-                                          hint: 'e.g. 5',
-                                          keyboardType:
-                                              TextInputType.numberWithOptions(
-                                                decimal: _unit.allowsFraction,
-                                              ),
-                                          validator: _validateStock,
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Divider(height: 1, color: c.border),
+                                    const SizedBox(height: 12),
+                                    AppTextField(
+                                      label: 'Low alert (${_unit.symbol})',
+                                      controller: _lowStockController,
+                                      hint: 'e.g. 5',
+                                      keyboardType:
+                                          TextInputType.numberWithOptions(
+                                            decimal: _unit.allowsFraction,
+                                          ),
+                                      validator: _validateStock,
+                                    ),
+                                  ] else
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Expanded(
+                                          child: AppTextField(
+                                            label:
+                                                'Opening stock (${_unit.symbol})',
+                                            controller: _stockController,
+                                            hint: '0',
+                                            keyboardType:
+                                                TextInputType.numberWithOptions(
+                                                  decimal: _unit.allowsFraction,
+                                                ),
+                                            onChanged: (_) => setState(() {}),
+                                            validator: _validateStock,
+                                          ),
                                         ),
-                                      ),
-                                    ],
-                                  ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: AppTextField(
+                                            label: 'Low alert (${_unit.symbol})',
+                                            controller: _lowStockController,
+                                            hint: 'e.g. 5',
+                                            keyboardType:
+                                                TextInputType.numberWithOptions(
+                                                  decimal: _unit.allowsFraction,
+                                                ),
+                                            validator: _validateStock,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   const SizedBox(height: 12),
                                   Divider(height: 1, color: c.border),
                                   const SizedBox(height: 6),
@@ -994,261 +855,3 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   }
 }
 
-class _LivePriceCard extends StatelessWidget {
-  const _LivePriceCard({required this.draft});
-
-  final Product draft;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final isDark = context.isDarkMode;
-    final hasCost = draft.purchasePrice > 0;
-    final margin = draft.marginPerUnit;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: c.stage,
-        border: Border.all(color: c.borderStrong, width: 1),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: IgnorePointer(
-              child: CustomPaint(
-                painter: DotGridPainter(
-                  dotColor: c.textPrimary.withValues(
-                    alpha: isDark ? 0.09 : 0.07,
-                  ),
-                  spacing: 12,
-                  radius: 0.85,
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        draft.name.isEmpty ? 'Untitled product' : draft.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: context.textTheme.titleSmall?.copyWith(
-                          color: draft.name.isEmpty
-                              ? c.textTertiary
-                              : c.textPrimary,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        '${draft.productType.label} · ${draft.unit.symbol}${draft.category.isNotEmpty ? ' · ${draft.category}' : ''}',
-                        style: context.textTheme.labelSmall?.copyWith(
-                          color: c.textSecondary,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 11.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      '${Product.formatRupees(draft.effectivePrice)}/${draft.unit.symbol}',
-                      style: context.textTheme.titleMedium?.copyWith(
-                        color: c.textPrimary,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 17,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                    if (hasCost && draft.sellingPrice > 0)
-                      Text(
-                        'Margin ${Product.formatRupees(margin)}',
-                        style: context.textTheme.labelSmall?.copyWith(
-                          color: margin >= 0 ? c.cash : c.error,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 11,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      )
-                    else if (draft.hasDiscount)
-                      Text(
-                        'Save ${Product.formatRupees(draft.discountAmount)}',
-                        style: context.textTheme.labelSmall?.copyWith(
-                          color: c.cash,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 11,
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 2),
-      child: Text(
-        text,
-        style: context.textTheme.labelSmall?.copyWith(
-          color: context.colors.textTertiary,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.9,
-          fontSize: 10.5,
-        ),
-      ),
-    );
-  }
-}
-
-class _SectionCard extends StatelessWidget {
-  const _SectionCard({required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.borderStrong, width: 1),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: children,
-      ),
-    );
-  }
-}
-
-class _SegmentedToggle<T> extends StatelessWidget {
-  const _SegmentedToggle({
-    required this.values,
-    required this.selected,
-    required this.labelOf,
-    required this.onSelected,
-  });
-
-  final List<T> values;
-  final T selected;
-  final String Function(T) labelOf;
-  final ValueChanged<T> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: c.stage,
-        border: Border.all(color: c.border, width: 1),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
-      child: Row(
-        children: [
-          for (final v in values)
-            Expanded(
-              child: GestureDetector(
-                onTap: () => onSelected(v),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  curve: Curves.easeOutCubic,
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  decoration: BoxDecoration(
-                    color: v == selected ? c.primary : Colors.transparent,
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    labelOf(v),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.textTheme.labelMedium?.copyWith(
-                      color: v == selected ? c.onPrimary : c.textSecondary,
-                      fontWeight: v == selected
-                          ? FontWeight.w700
-                          : FontWeight.w600,
-                      fontSize: 12.5,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SelectChip extends StatelessWidget {
-  const _SelectChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-
-    return Material(
-      color: selected ? c.primary : c.stage,
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            border: Border.all(
-              color: selected ? c.primary : c.borderStrong,
-              width: 1,
-            ),
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-          ),
-          child: Text(
-            label,
-            style: context.textTheme.labelSmall?.copyWith(
-              color: selected ? c.onPrimary : c.textPrimary,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-              fontSize: 11.5,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}

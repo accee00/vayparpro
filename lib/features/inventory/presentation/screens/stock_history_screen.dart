@@ -1,7 +1,10 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vayparpro/core/constants/app_icons.dart';
 import 'package:vayparpro/core/extension/context_extension.dart';
 import 'package:vayparpro/core/theme/app_radius.dart';
+import 'package:vayparpro/core/widgets/app_empty_state.dart';
+import 'package:vayparpro/core/widgets/app_filter_chip.dart';
 import 'package:vayparpro/features/inventory/domain/entities/stock_movement.dart';
 import 'package:vayparpro/features/inventory/presentation/bloc/inventory_bloc.dart';
 import 'package:vayparpro/features/products/domain/entities/product.dart';
@@ -69,7 +72,7 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
                                     children: [
                                       for (final f
                                           in MovementHistoryFilter.values) ...[
-                                        _HistoryFilterChip(
+                                        AppFilterChip(
                                           label: f.label,
                                           selected: state.filter == f,
                                           onTap: () => context
@@ -96,7 +99,7 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
                                 state.movements.isEmpty)
                               SliverFillRemaining(
                                 hasScrollBody: false,
-                                child: _HistoryEmpty(
+                                child: AppEmptyState(
                                   icon: Icons.cloud_off_outlined,
                                   title: 'Could not load stock history',
                                   subtitle:
@@ -107,8 +110,8 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
                             else if (state.filteredMovements.isEmpty)
                               SliverFillRemaining(
                                 hasScrollBody: false,
-                                child: _HistoryEmpty(
-                                  icon: Icons.history_rounded,
+                                child: AppEmptyState(
+                                  svgAsset: AppIcons.history,
                                   title: 'No stock movements yet',
                                   subtitle: widget.product != null
                                       ? 'Adjustments, restocks, and losses for ${widget.product!.name} will appear here.'
@@ -350,94 +353,5 @@ class _MovementTile extends StatelessWidget {
     final m = dt.minute.toString().padLeft(2, '0');
     final ampm = dt.hour < 12 ? 'AM' : 'PM';
     return '${dt.day} ${months[dt.month - 1]} · $h:$m $ampm';
-  }
-}
-
-class _HistoryFilterChip extends StatelessWidget {
-  const _HistoryFilterChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-
-    return Material(
-      color: selected ? c.primary : c.surface,
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            border: Border.all(
-              color: selected ? c.primary : c.borderStrong,
-            ),
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-          ),
-          child: Text(
-            label,
-            style: context.textTheme.labelSmall?.copyWith(
-              color: selected ? c.onPrimary : c.textSecondary,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-              fontSize: 11.5,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HistoryEmpty extends StatelessWidget {
-  const _HistoryEmpty({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-
-    return Padding(
-      padding: const EdgeInsets.all(28),
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 32, color: c.textTertiary),
-            const SizedBox(height: 12),
-            Text(
-              title,
-              style: context.textTheme.titleMedium?.copyWith(
-                color: c.textPrimary,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              subtitle,
-              textAlign: TextAlign.center,
-              style: context.textTheme.bodySmall?.copyWith(
-                color: c.textSecondary,
-                height: 1.4,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }

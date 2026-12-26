@@ -1,16 +1,19 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vayparpro/core/constants/app_icons.dart';
 import 'package:vayparpro/core/extension/context_extension.dart';
 import 'package:vayparpro/core/route/app_routes.dart';
 import 'package:vayparpro/core/theme/app_radius.dart';
 import 'package:vayparpro/core/utils/app_snackbar.dart';
+import 'package:vayparpro/core/widgets/app_empty_state.dart';
+import 'package:vayparpro/core/widgets/app_summary_strip.dart';
+import 'package:vayparpro/core/widgets/app_svg_icon.dart';
 import 'package:vayparpro/features/inventory/presentation/widgets/adjust_stock_sheet.dart';
 import 'package:vayparpro/features/products/domain/entities/product.dart';
 import 'package:vayparpro/features/products/presentation/bloc/product_bloc.dart';
 import 'package:vayparpro/features/products/presentation/widgets/product_filter_bar.dart';
 import 'package:vayparpro/features/products/presentation/widgets/product_list_tile.dart';
-import 'package:vayparpro/features/products/presentation/widgets/stock_summary_strip.dart';
 
 /// Main Stock tab listing all packaged & loose products with search, filters,
 /// low-stock visibility, and quick active/inactive toggles.
@@ -47,7 +50,14 @@ class _StockScreenState extends State<StockScreen> {
 
   void _clearAllFilters() {
     _searchController.clear();
+    setState(() {});
     context.read<ProductBloc>().add(const ClearProductFilters());
+  }
+
+  static String _compactRupees(double value) {
+    if (value >= 100000) return '₹${(value / 100000).toStringAsFixed(1)}L';
+    if (value >= 10000) return '₹${(value / 1000).toStringAsFixed(1)}k';
+    return Product.formatRupees(value);
   }
 
   @override
@@ -116,10 +126,26 @@ class _StockScreenState extends State<StockScreen> {
                           SliverPadding(
                             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                             sliver: SliverToBoxAdapter(
-                              child: StockSummaryStrip(
-                                activeCount: state.activeCount,
-                                lowStockCount: state.lowStockAlertCount,
-                                inventoryValue: state.estimatedInventoryValue,
+                              child: AppSummaryStrip(
+                                stats: [
+                                  AppSummaryStat(
+                                    label: 'ACTIVE SKUS',
+                                    value: '${state.activeCount}',
+                                  ),
+                                  AppSummaryStat(
+                                    label: 'LOW / OUT',
+                                    value: '${state.lowStockAlertCount}',
+                                    valueColor: state.lowStockAlertCount > 0
+                                        ? c.ochre
+                                        : c.textPrimary,
+                                  ),
+                                  AppSummaryStat(
+                                    label: 'EST. VALUE',
+                                    value: _compactRupees(
+                                      state.estimatedInventoryValue,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -156,7 +182,7 @@ class _StockScreenState extends State<StockScreen> {
                               state.products.isEmpty)
                             SliverFillRemaining(
                               hasScrollBody: false,
-                              child: _EmptyStateCard(
+                              child: AppEmptyState(
                                 icon: Icons.cloud_off_outlined,
                                 title: 'Could not load stock',
                                 subtitle:
@@ -171,21 +197,25 @@ class _StockScreenState extends State<StockScreen> {
                           else if (state.products.isEmpty)
                             SliverFillRemaining(
                               hasScrollBody: false,
-                              child: _EmptyStateCard(
-                                icon: Icons.inventory_2_outlined,
+                              child: AppEmptyState(
+                                svgAsset: AppIcons.stock,
+                                iconColor: c.ochre,
                                 title: 'No products yet',
-                                subtitle: 'Add packaged goods (pcs/pack) or loose items (g/kg/ml/l) to start billing and tracking stock.',
+                                subtitle:
+                                    'Add packaged goods (pcs/pack) or loose items (g/kg/ml/l) to start billing and tracking stock.',
                                 actionLabel: 'Add first product',
+                                actionIcon: Icons.add_rounded,
                                 onAction: _openAddProduct,
                               ),
                             )
                           else if (filtered.isEmpty)
                             SliverFillRemaining(
                               hasScrollBody: false,
-                              child: _EmptyStateCard(
-                                icon: Icons.search_off_rounded,
+                              child: AppEmptyState(
+                                svgAsset: AppIcons.searchOff,
                                 title: 'No matching products',
-                                subtitle: 'Try a different name, barcode, or clear your filters.',
+                                subtitle:
+                                    'Try a different name, barcode, or clear your filters.',
                                 actionLabel: 'Clear filters',
                                 onAction: _clearAllFilters,
                               ),
@@ -289,18 +319,25 @@ class _StockHeader extends StatelessWidget {
         ),
         SizedBox.square(
           dimension: 36,
-          child: OutlinedButton(
-            onPressed: onHistoryTap,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: c.textPrimary,
-              backgroundColor: c.surface,
-              side: BorderSide(color: c.borderStrong, width: 1),
-              padding: EdgeInsets.zero,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.md),
+          child: Tooltip(
+            message: 'Stock history',
+            child: OutlinedButton(
+              onPressed: onHistoryTap,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: c.textPrimary,
+                backgroundColor: c.surface,
+                side: BorderSide(color: c.borderStrong, width: 1),
+                padding: EdgeInsets.zero,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+              ),
+              child: AppSvgIcon(
+                AppIcons.history,
+                size: 18,
+                color: c.textPrimary,
               ),
             ),
-            child: const Icon(Icons.history_rounded, size: 18),
           ),
         ),
         const SizedBox(width: 8),
@@ -324,87 +361,6 @@ class _StockHeader extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _EmptyStateCard extends StatelessWidget {
-  const _EmptyStateCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.actionLabel,
-    required this.onAction,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final String actionLabel;
-  final VoidCallback onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-
-    return Padding(
-      padding: const EdgeInsets.all(28),
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: c.surface,
-                border: Border.all(color: c.borderStrong, width: 1),
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-              ),
-              child: Icon(icon, size: 24, color: c.textSecondary),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              title,
-              style: context.textTheme.titleMedium?.copyWith(
-                color: c.textPrimary,
-                fontWeight: FontWeight.w800,
-                fontSize: 16,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              subtitle,
-              textAlign: TextAlign.center,
-              style: context.textTheme.bodySmall?.copyWith(
-                color: c.textSecondary,
-                fontSize: 13,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 16),
-            OutlinedButton(
-              onPressed: onAction,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: c.textPrimary,
-                backgroundColor: c.surface,
-                side: BorderSide(color: c.borderStrong, width: 1),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 10,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-              ),
-              child: Text(
-                actionLabel,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

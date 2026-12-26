@@ -3,8 +3,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:vayparpro/core/di/init_di.dart';
 import 'package:vayparpro/core/extension/context_extension.dart';
 import 'package:vayparpro/core/route/app_routes.dart';
+import 'package:vayparpro/core/services/printer/printer_settings_sheet.dart';
+import 'package:vayparpro/core/services/printer/thermal_printer_service.dart';
 import 'package:vayparpro/core/theme/app_radius.dart';
 import 'package:vayparpro/core/utils/app_snackbar.dart';
 import 'package:vayparpro/features/auth/presentation/widgets/auth_primary_button.dart';
@@ -45,6 +48,37 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     await Clipboard.setData(ClipboardData(text: _bill.toReceiptText()));
     if (mounted) {
       showAppSnackBar(context, 'Receipt copied to clipboard');
+    }
+  }
+
+  Future<void> _printReceipt() async {
+    final printer = sl<ThermalPrinterService>();
+    if (printer.connectedDevice.value == null) {
+      await showPrinterSettingsSheet(
+        context,
+        storeName: _bill.storeName,
+        billToPrint: _bill,
+      );
+      return;
+    }
+
+    try {
+      await printer.printBill(_bill);
+      if (mounted) {
+        showAppSnackBar(context, 'Receipt printed (${_bill.billNumber})');
+      }
+    } on PrinterException catch (e) {
+      if (mounted) {
+        showAppSnackBar(context, e.message, type: SnackBarType.failure);
+      }
+    } catch (_) {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          'Failed to print receipt. Please try again.',
+          type: SnackBarType.failure,
+        );
+      }
     }
   }
 
@@ -142,6 +176,15 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                             ),
                           ),
                           IconButton(
+                            onPressed: () => showPrinterSettingsSheet(
+                              context,
+                              storeName: _bill.storeName,
+                              billToPrint: _bill,
+                            ),
+                            tooltip: 'Printer settings',
+                            icon: const Icon(Icons.print_outlined, size: 19),
+                          ),
+                          IconButton(
                             onPressed: _copyReceipt,
                             tooltip: 'Copy receipt text',
                             icon: const Icon(Icons.copy_rounded, size: 19),
@@ -166,60 +209,90 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  onPressed: _shareReceipt,
-                                  icon: const Icon(
-                                    Icons.share_outlined,
-                                    size: 16,
-                                  ),
-                                  label: const Text('Share'),
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: c.textPrimary,
-                                    side: BorderSide(color: c.borderStrong),
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 12,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(
-                                        AppRadius.md,
+                          ValueListenableBuilder<bool>(
+                            valueListenable:
+                                sl<ThermalPrinterService>().isPrinting,
+                            builder: (context, isPrinting, _) {
+                              return Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      onPressed:
+                                          isPrinting ? null : _printReceipt,
+                                      icon: Icon(
+                                        isPrinting
+                                            ? Icons.hourglass_top_rounded
+                                            : Icons.print_rounded,
+                                        size: 16,
                                       ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              if (!_bill.isCancelled) ...[
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: OutlinedButton.icon(
-                                    onPressed: state.isSaving
-                                        ? null
-                                        : _confirmCancel,
-                                    icon: const Icon(
-                                      Icons.cancel_outlined,
-                                      size: 16,
-                                    ),
-                                    label: const Text('Cancel bill'),
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: c.error,
-                                      side: BorderSide(
-                                        color: c.error.withValues(alpha: 0.45),
+                                      label: Text(
+                                        isPrinting ? 'Printing...' : 'Print',
                                       ),
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 12,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(
-                                          AppRadius.md,
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: c.textPrimary,
+                                        backgroundColor: c.surface,
+                                        side: BorderSide(color: c.borderStrong),
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 12,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            AppRadius.md,
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              ],
-                            ],
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      onPressed: _shareReceipt,
+                                      icon: const Icon(
+                                        Icons.share_outlined,
+                                        size: 16,
+                                      ),
+                                      label: const Text('Share'),
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: c.textPrimary,
+                                        side: BorderSide(color: c.borderStrong),
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 12,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            AppRadius.md,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  if (!_bill.isCancelled) ...[
+                                    const SizedBox(width: 8),
+                                    IconButton(
+                                      onPressed: state.isSaving
+                                          ? null
+                                          : _confirmCancel,
+                                      tooltip: 'Cancel bill',
+                                      icon: Icon(
+                                        Icons.cancel_outlined,
+                                        size: 19,
+                                        color: c.error,
+                                      ),
+                                      style: IconButton.styleFrom(
+                                        side: BorderSide(
+                                          color: c.error.withValues(alpha: 0.45),
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            AppRadius.md,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              );
+                            },
                           ),
                           const SizedBox(height: 8),
                           AuthPrimaryButton(

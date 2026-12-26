@@ -1,13 +1,20 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vayparpro/core/constants/app_icons.dart';
 import 'package:vayparpro/core/extension/context_extension.dart';
-import 'package:vayparpro/core/theme/app_radius.dart';
 import 'package:vayparpro/core/route/app_routes.dart';
+import 'package:vayparpro/core/theme/app_radius.dart';
+import 'package:vayparpro/core/widgets/app_empty_state.dart';
+import 'package:vayparpro/core/widgets/app_filter_chip.dart';
+import 'package:vayparpro/core/widgets/app_search_field.dart';
+import 'package:vayparpro/core/widgets/app_summary_strip.dart';
 import 'package:vayparpro/features/billing/domain/entities/bill.dart';
 import 'package:vayparpro/features/billing/presentation/bloc/billing_bloc.dart';
 import 'package:vayparpro/features/products/domain/entities/product.dart';
 
+/// Main Bills tab displaying completed & cancelled bills, daily summary KPIs,
+/// search, payment-mode filters, and quick entry to create a new bill.
 class BillsScreen extends StatefulWidget {
   const BillsScreen({super.key});
 
@@ -28,6 +35,14 @@ class _BillsScreenState extends State<BillsScreen> {
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _clearFilters() {
+    _searchController.clear();
+    setState(() {});
+    context.read<BillingBloc>()
+      ..add(const BillSearchChanged(''))
+      ..add(const BillFilterChanged(BillHistoryFilter.all));
   }
 
   @override
@@ -114,10 +129,11 @@ class _BillsScreenState extends State<BillsScreen> {
                                   minimumSize: Size.zero,
                                   tapTargetSize:
                                       MaterialTapTargetSize.shrinkWrap,
-                                  textStyle: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 13,
-                                  ),
+                                  textStyle: context.textTheme.labelMedium
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 13,
+                                      ),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(
                                       AppRadius.md,
@@ -132,87 +148,64 @@ class _BillsScreenState extends State<BillsScreen> {
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                         sliver: SliverToBoxAdapter(
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: c.surface,
-                              border: Border.all(color: c.borderStrong),
-                              borderRadius: BorderRadius.circular(AppRadius.md),
-                            ),
-                            child: IntrinsicHeight(
-                              child: Row(
-                                children: [
-                                  _SummaryCell(
-                                    label: 'TODAY',
-                                    value: Product.formatRupees(
-                                      state.todaySalesTotal,
-                                    ),
-                                    valueColor: c.cash,
-                                  ),
-                                  VerticalDivider(width: 1, color: c.border),
-                                  _SummaryCell(
-                                    label: 'COMPLETED',
-                                    value: '${state.completedBillsCount}',
-                                    valueColor: c.textPrimary,
-                                  ),
-                                  VerticalDivider(width: 1, color: c.border),
-                                  _SummaryCell(
-                                    label: 'SHOWING',
-                                    value: '${filtered.length}',
-                                    valueColor: c.textPrimary,
-                                  ),
-                                ],
+                          child: AppSummaryStrip(
+                            stats: [
+                              AppSummaryStat(
+                                label: 'TODAY',
+                                value: Product.formatRupees(
+                                  state.todaySalesTotal,
+                                ),
+                                valueColor: c.cash,
                               ),
-                            ),
+                              AppSummaryStat(
+                                label: 'COMPLETED',
+                                value: '${state.completedBillsCount}',
+                              ),
+                              AppSummaryStat(
+                                label: 'SHOWING',
+                                value: '${filtered.length}',
+                              ),
+                            ],
                           ),
                         ),
                       ),
                       SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
                         sliver: SliverToBoxAdapter(
                           child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              TextField(
+                              AppSearchField(
                                 controller: _searchController,
+                                hintText: 'Search bill #, customer, or item…',
                                 onChanged: (q) {
                                   setState(() {});
                                   context.read<BillingBloc>().add(
                                     BillSearchChanged(q),
                                   );
                                 },
-                                decoration: InputDecoration(
-                                  hintText: 'Search bill #, customer, or item…',
-                                  prefixIcon: Icon(
-                                    Icons.search_rounded,
-                                    size: 19,
-                                    color: c.textTertiary,
-                                  ),
-                                  suffixIcon: _searchController.text.isNotEmpty
-                                      ? IconButton(
-                                          onPressed: () {
-                                            _searchController.clear();
-                                            setState(() {});
-                                            context.read<BillingBloc>().add(
-                                              const BillSearchChanged(''),
-                                            );
-                                          },
-                                          icon: const Icon(
-                                            Icons.close_rounded,
-                                            size: 18,
-                                          ),
-                                        )
-                                      : null,
-                                ),
                               ),
                               const SizedBox(height: 10),
                               SingleChildScrollView(
                                 scrollDirection: Axis.horizontal,
+                                physics: const BouncingScrollPhysics(),
                                 child: Row(
                                   children: [
                                     for (final f
                                         in BillHistoryFilter.values) ...[
-                                      _BillFilterChip(
+                                      AppFilterChip(
                                         label: f.label,
                                         selected: state.activeFilter == f,
+                                        accentColor: switch (f) {
+                                          BillHistoryFilter.all => c.primary,
+                                          BillHistoryFilter.cash => c.cash,
+                                          BillHistoryFilter.upi => c.upi,
+                                          BillHistoryFilter.split =>
+                                            c.textPrimary,
+                                          BillHistoryFilter.udhaar => c.udhaar,
+                                          BillHistoryFilter.cancelled =>
+                                            c.error,
+                                        },
                                         onTap: () => context
                                             .read<BillingBloc>()
                                             .add(BillFilterChanged(f)),
@@ -232,58 +225,46 @@ class _BillsScreenState extends State<BillsScreen> {
                           hasScrollBody: false,
                           child: Center(child: CircularProgressIndicator()),
                         )
+                      else if (state.status == BillingStatus.failure &&
+                          state.bills.isEmpty)
+                        SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: AppEmptyState(
+                            icon: Icons.cloud_off_outlined,
+                            title: 'Could not load bills',
+                            subtitle:
+                                state.errorMessage ??
+                                'Check your connection and try again.',
+                            actionLabel: 'Retry',
+                            onAction: () => context.read<BillingBloc>().add(
+                              const LoadBills(force: true),
+                            ),
+                          ),
+                        )
                       else if (state.bills.isEmpty)
                         SliverFillRemaining(
                           hasScrollBody: false,
-                          child: Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(28),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.receipt_long_outlined,
-                                    size: 36,
-                                    color: c.textTertiary,
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    'No bills yet',
-                                    style: context.textTheme.titleMedium
-                                        ?.copyWith(fontWeight: FontWeight.w800),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Create your first bill with Cash, UPI QR, Split, or Udhaar.',
-                                    textAlign: TextAlign.center,
-                                    style: context.textTheme.bodySmall
-                                        ?.copyWith(color: c.textSecondary),
-                                  ),
-                                  const SizedBox(height: 14),
-                                  OutlinedButton.icon(
-                                    onPressed: () =>
-                                        context.push(AppRoutes.billing),
-                                    icon: const Icon(
-                                      Icons.add_rounded,
-                                      size: 17,
-                                    ),
-                                    label: const Text('Create first bill'),
-                                  ),
-                                ],
-                              ),
-                            ),
+                          child: AppEmptyState(
+                            svgAsset: AppIcons.bills,
+                            iconColor: c.upi,
+                            title: 'No bills yet',
+                            subtitle:
+                                'Create your first bill with Cash, UPI QR, Split, or Udhaar.',
+                            actionLabel: 'Create first bill',
+                            actionIcon: Icons.add_rounded,
+                            onAction: () => context.push(AppRoutes.billing),
                           ),
                         )
                       else if (filtered.isEmpty)
                         SliverFillRemaining(
                           hasScrollBody: false,
-                          child: Center(
-                            child: Text(
-                              'No bills match your filter.',
-                              style: context.textTheme.bodyMedium?.copyWith(
-                                color: c.textSecondary,
-                              ),
-                            ),
+                          child: AppEmptyState(
+                            svgAsset: AppIcons.searchOff,
+                            title: 'No matching bills',
+                            subtitle:
+                                'Try a different bill number, customer, or clear your filters.',
+                            actionLabel: 'Clear filters',
+                            onAction: _clearFilters,
                           ),
                         )
                       else
@@ -311,96 +292,6 @@ class _BillsScreenState extends State<BillsScreen> {
               ),
             );
           },
-        ),
-      ),
-    );
-  }
-}
-
-class _SummaryCell extends StatelessWidget {
-  const _SummaryCell({
-    required this.label,
-    required this.value,
-    required this.valueColor,
-  });
-
-  final String label;
-  final String value;
-  final Color valueColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-
-    return Expanded(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: context.textTheme.labelSmall?.copyWith(
-                color: c.textTertiary,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.65,
-                fontSize: 9.5,
-              ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: context.textTheme.titleMedium?.copyWith(
-                color: valueColor,
-                fontWeight: FontWeight.w800,
-                fontSize: 15.5,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _BillFilterChip extends StatelessWidget {
-  const _BillFilterChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-
-    return Material(
-      color: selected ? c.primary : c.surface,
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            border: Border.all(color: selected ? c.primary : c.borderStrong),
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-          ),
-          child: Text(
-            label,
-            style: context.textTheme.labelSmall?.copyWith(
-              color: selected ? c.onPrimary : c.textSecondary,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-              fontSize: 11.5,
-            ),
-          ),
         ),
       ),
     );
