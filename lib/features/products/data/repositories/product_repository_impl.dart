@@ -55,6 +55,8 @@ class ProductRepositoryImpl implements ProductRepository {
       );
       logInfo('[saveProduct] ← response: id=${saved.id}');
       return right(saved);
+    } on StateError catch (e) {
+      return left(Failure(e.message, errorType: ErrorType.validation));
     } on FirebaseAuthException catch (e, st) {
       logError(
         '[saveProduct] FirebaseAuthException(${e.code}): ${e.message}',

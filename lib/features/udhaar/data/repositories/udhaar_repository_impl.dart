@@ -47,6 +47,8 @@ class UdhaarRepositoryImpl implements UdhaarRepository {
         openingNote: openingNote,
       );
       return right(saved);
+    } on StateError catch (e) {
+      return left(Failure(e.message, errorType: ErrorType.validation));
     } on FirebaseAuthException catch (e, st) {
       logError('[saveCustomer] auth error', e, st);
       return left(
