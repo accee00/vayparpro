@@ -19,6 +19,7 @@ class StoreBloc extends Bloc<StoreSetupEvent, StoreSetupState> {
     on<SetupStoreProfile>(_onSetupStoreProfile);
     on<UpdateStoreProfile>(_onUpdateStoreProfile);
     on<GetCurrentStoreProfile>(_onGetStoreProfile);
+    on<ResetStore>((_, emit) => emit(const StoreSetupState()));
   }
 
   Future<void> _onSetupStoreProfile(

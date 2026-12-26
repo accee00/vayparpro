@@ -91,3 +91,7 @@ class CustomerSynced extends UdhaarEvent {
   @override
   List<Object?> get props => [customer];
 }
+
+class ResetUdhaar extends UdhaarEvent {
+  const ResetUdhaar();
+}

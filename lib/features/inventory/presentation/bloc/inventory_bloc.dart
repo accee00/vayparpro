@@ -16,6 +16,7 @@ class InventoryBloc extends Bloc<InventoryEvent, InventoryState> {
     on<LoadStockMovements>(_onLoadMovements);
     on<AdjustStockRequested>(_onAdjustStock);
     on<MovementFilterChanged>(_onFilterChanged);
+    on<ResetInventory>((_, emit) => emit(const InventoryState()));
   }
 
   final AdjustStockUseCase _adjustStockUseCase;

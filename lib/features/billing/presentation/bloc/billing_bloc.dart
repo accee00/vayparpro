@@ -31,6 +31,7 @@ class BillingBloc extends Bloc<BillingEvent, BillingState> {
     on<CancelBillRequested>(_onCancelBill);
     on<BillSearchChanged>(_onSearchChanged);
     on<BillFilterChanged>(_onFilterChanged);
+    on<ResetBilling>((_, emit) => emit(const BillingState()));
   }
 
   final GetBillsUseCase _getBillsUseCase;
@@ -67,9 +68,8 @@ class BillingBloc extends Bloc<BillingEvent, BillingState> {
           errorMessage: failure.message,
         ),
       ),
-      (bills) => emit(
-        state.copyWith(status: BillingStatus.loaded, bills: bills),
-      ),
+      (bills) =>
+          emit(state.copyWith(status: BillingStatus.loaded, bills: bills)),
     );
   }
 
@@ -167,10 +167,7 @@ class BillingBloc extends Bloc<BillingEvent, BillingState> {
     );
   }
 
-  void _onUpdateCustomer(
-    UpdateCartCustomer event,
-    Emitter<BillingState> emit,
-  ) {
+  void _onUpdateCustomer(UpdateCartCustomer event, Emitter<BillingState> emit) {
     emit(
       state.copyWith(
         customerName: event.name.trim(),
@@ -206,8 +203,7 @@ class BillingBloc extends Bloc<BillingEvent, BillingState> {
     }
 
     final total = state.grandTotal;
-    final allocated =
-        event.cashAmount + event.upiAmount + event.udhaarAmount;
+    final allocated = event.cashAmount + event.upiAmount + event.udhaarAmount;
     if ((allocated - total).abs() > 0.05) {
       emit(
         state.copyWith(

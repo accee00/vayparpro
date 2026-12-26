@@ -26,6 +26,7 @@ class ProductBloc extends Bloc<ProductEvent, ProductState> {
     on<ProductCategoryChanged>(_onCategoryChanged);
     on<ClearProductFilters>(_onClearFilters);
     on<ProductStockUpdated>(_onProductStockUpdated);
+    on<ResetProducts>((_, emit) => emit(const ProductState()));
   }
 
   final GetProductsUseCase _getProductsUseCase;

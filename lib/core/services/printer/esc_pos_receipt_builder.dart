@@ -57,7 +57,8 @@ class EscPosReceiptBuilder {
     bytes
       ..addAll(_line(_divider))
       ..addAll(EscPosCommands.alignLeft)
-      ..addAll(_twoCol('Bill: ${bill.billNumber}', _formatDate(bill.createdAt)));
+      ..addAll(_line('Bill: ${bill.billNumber}'))
+      ..addAll(_line('Date: ${_formatDate(bill.createdAt)}'));
 
     if (bill.customerName.trim().isNotEmpty) {
       final phone = bill.customerPhone.trim().isNotEmpty

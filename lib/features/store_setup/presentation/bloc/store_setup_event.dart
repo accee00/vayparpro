@@ -28,3 +28,7 @@ final class UpdateStoreProfile extends StoreSetupEvent {
 final class GetCurrentStoreProfile extends StoreSetupEvent {
   const GetCurrentStoreProfile();
 }
+
+final class ResetStore extends StoreSetupEvent {
+  const ResetStore();
+}

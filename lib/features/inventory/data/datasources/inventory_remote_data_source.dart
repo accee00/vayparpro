@@ -4,6 +4,7 @@ import 'package:vayparpro/core/constants/firestore_collections.dart';
 import 'package:vayparpro/features/inventory/data/models/stock_movement_model.dart';
 import 'package:vayparpro/features/inventory/domain/entities/stock_movement.dart';
 import 'package:vayparpro/features/inventory/domain/repositories/inventory_repository.dart';
+import 'package:vayparpro/features/products/data/models/product_model.dart';
 import 'package:vayparpro/features/products/domain/entities/product.dart';
 
 abstract interface class InventoryRemoteDataSource {
@@ -60,44 +61,60 @@ class InventoryRemoteDataSourceImpl implements InventoryRemoteDataSource {
     String note = '',
   }) async {
     final uid = _requireUid();
-    final previous = product.stockQuantity;
-    final nextStock = (previous + quantityDelta).clamp(0, 10000000).toDouble();
-    final actualDelta = nextStock - previous;
-    if (actualDelta == 0) {
-      throw StateError('Stock quantity did not change.');
-    }
-
     final now = DateTime.now();
+    final prodRef = _productRef(uid, product.id);
     final moveRef = _movementsRef(uid).doc();
-    final movement = StockMovementModel(
-      id: moveRef.id,
-      storeId: uid,
-      productId: product.id,
-      productName: product.name.trim(),
-      unit: product.unit,
-      type: type,
-      quantityDelta: actualDelta,
-      previousStock: previous,
-      newStock: nextStock,
-      note: note.trim(),
-      createdAt: now,
-    );
 
-    final batch = _fireStore.batch();
-    batch.update(_productRef(uid, product.id), {
-      'stockQuantity': nextStock,
-      'updatedAt': Timestamp.fromDate(now),
+    return _fireStore.runTransaction<StockAdjustmentResult>((tx) async {
+      final prodSnap = await tx.get(prodRef);
+      final prodData = prodSnap.data();
+      if (!prodSnap.exists || prodData == null) {
+        throw StateError('Product was not found.');
+      }
+
+      final freshProduct = ProductModel.fromJson({
+        ...prodData,
+        'id': prodSnap.id,
+        'storeId': prodData['storeId'] ?? uid,
+      });
+
+      final previous = freshProduct.stockQuantity;
+      final nextStock = (previous + quantityDelta)
+          .clamp(0, 10000000)
+          .toDouble();
+      final actualDelta = nextStock - previous;
+      if (actualDelta == 0) {
+        throw StateError('Stock quantity did not change.');
+      }
+
+      final movement = StockMovementModel(
+        id: moveRef.id,
+        storeId: uid,
+        productId: freshProduct.id,
+        productName: freshProduct.name.trim(),
+        unit: freshProduct.unit,
+        type: type,
+        quantityDelta: actualDelta,
+        previousStock: previous,
+        newStock: nextStock,
+        note: note.trim(),
+        createdAt: now,
+      );
+
+      tx.update(prodRef, {
+        'stockQuantity': nextStock,
+        'updatedAt': Timestamp.fromDate(now),
+      });
+      tx.set(moveRef, movement.toJson());
+
+      return StockAdjustmentResult(
+        updatedProduct: freshProduct.copyWith(
+          stockQuantity: nextStock,
+          updatedAt: now,
+        ),
+        movement: movement,
+      );
     });
-    batch.set(moveRef, movement.toJson());
-    await batch.commit();
-
-    return StockAdjustmentResult(
-      updatedProduct: product.copyWith(
-        stockQuantity: nextStock,
-        updatedAt: now,
-      ),
-      movement: movement,
-    );
   }
 
   @override
@@ -105,22 +122,16 @@ class InventoryRemoteDataSourceImpl implements InventoryRemoteDataSource {
     String? productId,
   }) async {
     final uid = _requireUid();
-    final ref = _movementsRef(uid);
-
-    final QuerySnapshot<Map<String, dynamic>> snapshot;
+    Query<Map<String, dynamic>> query = _movementsRef(uid);
     if (productId != null && productId.trim().isNotEmpty) {
-      // Single-field query avoids requiring a composite index; sort locally.
-      snapshot = await ref
-          .where('productId', isEqualTo: productId.trim())
-          .get();
-    } else {
-      snapshot = await ref
-          .orderBy('createdAt', descending: true)
-          .limit(150)
-          .get();
+      query = query.where('productId', isEqualTo: productId.trim());
     }
+    final snapshot = await query
+        .orderBy('createdAt', descending: true)
+        .limit(50)
+        .get();
 
-    final items = snapshot.docs
+    return snapshot.docs
         .map(
           (doc) => StockMovementModel.fromJson({
             ...doc.data(),
@@ -129,7 +140,5 @@ class InventoryRemoteDataSourceImpl implements InventoryRemoteDataSource {
           }),
         )
         .toList();
-    items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    return items;
   }
 }

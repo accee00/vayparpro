@@ -162,3 +162,7 @@ final class BillFilterChanged extends BillingEvent {
   @override
   List<Object?> get props => [filter];
 }
+
+final class ResetBilling extends BillingEvent {
+  const ResetBilling();
+}

@@ -86,3 +86,7 @@ final class ProductStockUpdated extends ProductEvent {
   @override
   List<Object?> get props => [product];
 }
+
+final class ResetProducts extends ProductEvent {
+  const ResetProducts();
+}

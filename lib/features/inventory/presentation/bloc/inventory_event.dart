@@ -41,3 +41,7 @@ final class MovementFilterChanged extends InventoryEvent {
   @override
   List<Object?> get props => [filter];
 }
+
+final class ResetInventory extends InventoryEvent {
+  const ResetInventory();
+}

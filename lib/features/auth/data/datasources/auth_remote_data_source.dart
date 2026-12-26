@@ -123,10 +123,17 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       return UserModel.fromJson({...data, 'uid': data['uid'] ?? user.uid});
     }
 
-    return UserModel(
+    final fallbackUser = UserModel(
       uid: user.uid,
-      name: user.displayName ?? '',
+      name: (user.displayName ?? '').trim().isEmpty
+          ? 'Store Owner'
+          : user.displayName!.trim(),
       email: user.email ?? fallbackEmail,
     );
+    await _fireStore
+        .collection(FirestoreCollections.users)
+        .doc(user.uid)
+        .set(fallbackUser.toJson());
+    return fallbackUser;
   }
 }

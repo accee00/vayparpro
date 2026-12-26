@@ -38,15 +38,27 @@ class MyApp extends StatelessWidget {
         BlocProvider<BillingBloc>(create: (_) => sl<BillingBloc>()),
         BlocProvider<UdhaarBloc>(create: (_) => sl<UdhaarBloc>()),
       ],
-      child: MaterialApp.router(
-        title: 'VayparPro',
-        theme: AppTheme.lightTheme,
-        darkTheme: AppTheme.darkTheme,
-        routerConfig: appRouter,
-        builder: (context, child) => MediaQuery.withClampedTextScaling(
-          minScaleFactor: 0.85,
-          maxScaleFactor: 1.25,
-          child: child ?? const SizedBox.shrink(),
+      child: BlocListener<AuthBloc, AuthState>(
+        listenWhen: (prev, curr) =>
+            prev.status == AuthStatus.authenticated &&
+            curr.status == AuthStatus.unauthenticated,
+        listener: (context, _) {
+          context.read<StoreBloc>().add(const ResetStore());
+          context.read<ProductBloc>().add(const ResetProducts());
+          context.read<InventoryBloc>().add(const ResetInventory());
+          context.read<BillingBloc>().add(const ResetBilling());
+          context.read<UdhaarBloc>().add(const ResetUdhaar());
+        },
+        child: MaterialApp.router(
+          title: 'VayparPro',
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          routerConfig: appRouter,
+          builder: (context, child) => MediaQuery.withClampedTextScaling(
+            minScaleFactor: 0.85,
+            maxScaleFactor: 1.25,
+            child: child ?? const SizedBox.shrink(),
+          ),
         ),
       ),
     );

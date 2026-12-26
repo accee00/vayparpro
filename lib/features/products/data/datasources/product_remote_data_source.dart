@@ -73,18 +73,26 @@ class ProductRemoteDataSourceImpl implements ProductRemoteDataSource {
       }
     }
 
-    // Server-side duplicate barcode guard (works even when ProductBloc isn't loaded).
-    for (final code in cleanedBarcodes) {
-      final dupSnap = await _productsRef(uid)
-          .where('barcodes', arrayContains: code)
-          .limit(2)
-          .get();
-      for (final doc in dupSnap.docs) {
-        if (doc.id != ref.id) {
-          final existingName = (doc.data()['name'] as String?) ?? 'another product';
-          throw StateError(
-            'Barcode "$code" is already used by $existingName.',
-          );
+    // Server-side duplicate barcode guard in parallel (works even when ProductBloc isn't loaded).
+    if (cleanedBarcodes.isNotEmpty) {
+      final snapshots = await Future.wait(
+        cleanedBarcodes.map(
+          (code) => _productsRef(uid)
+              .where('barcodes', arrayContains: code)
+              .limit(2)
+              .get(),
+        ),
+      );
+      for (var i = 0; i < cleanedBarcodes.length; i++) {
+        final code = cleanedBarcodes[i];
+        for (final doc in snapshots[i].docs) {
+          if (doc.id != ref.id) {
+            final existingName =
+                (doc.data()['name'] as String?) ?? 'another product';
+            throw StateError(
+              'Barcode "$code" is already used by $existingName.',
+            );
+          }
         }
       }
     }

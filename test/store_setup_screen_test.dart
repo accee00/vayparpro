@@ -2,7 +2,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vayparpro/core/di/init_di.dart';
 import 'package:vayparpro/core/error/failure.dart';
+import 'package:vayparpro/core/services/printer/thermal_printer_service.dart';
 import 'package:vayparpro/core/theme/app_theme.dart';
 import 'package:vayparpro/features/store_setup/domain/entities/store_profile.dart';
 import 'package:vayparpro/features/store_setup/domain/repositories/store_setup_repository.dart';
@@ -29,6 +31,11 @@ class _FakeStoreSetupRepository implements StoreSetupRepository {
 }
 
 Widget _wrap(Widget child, {ThemeData? theme}) {
+  if (!sl.isRegistered<ThermalPrinterService>()) {
+    sl.registerLazySingleton<ThermalPrinterService>(
+      () => ThermalPrinterService(),
+    );
+  }
   final repo = _FakeStoreSetupRepository();
   final bloc = StoreBloc(
     setStoreProfileUseCase: SetStoreProfileUseCase(repo),

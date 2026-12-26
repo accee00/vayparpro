@@ -28,6 +28,7 @@ class UdhaarBloc extends Bloc<UdhaarEvent, UdhaarState> {
     on<RecordUdhaarEntryRequested>(_onRecordEntry);
     on<LoadUdhaarBillRequested>(_onLoadBill);
     on<CustomerSynced>(_onCustomerSynced);
+    on<ResetUdhaar>((_, emit) => emit(const UdhaarState()));
   }
 
   final GetCustomersUseCase _getCustomersUseCase;
