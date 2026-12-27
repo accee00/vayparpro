@@ -102,9 +102,7 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
                                 child: AppEmptyState(
                                   icon: Icons.cloud_off_outlined,
                                   title: 'Could not load stock history',
-                                  subtitle:
-                                      state.errorMessage ??
-                                      'Check your connection and pull to retry.',
+                                  subtitle: state.errorMessage ?? 'Check your connection and pull to retry.',
                                 ),
                               )
                             else if (state.filteredMovements.isEmpty)
@@ -160,7 +158,7 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
       child: Row(
         children: [
           SizedBox.square(
-            dimension: 34,
+            dimension: 40,
             child: OutlinedButton(
               onPressed: () => Navigator.of(context).maybePop(),
               style: OutlinedButton.styleFrom(
@@ -210,10 +208,7 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
 }
 
 class _MovementTile extends StatelessWidget {
-  const _MovementTile({
-    required this.movement,
-    required this.showProductName,
-  });
+  const _MovementTile({required this.movement, required this.showProductName});
 
   final StockMovement movement;
   final bool showProductName;
@@ -246,11 +241,7 @@ class _MovementTile extends StatelessWidget {
               color: accent.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(AppRadius.sm),
             ),
-            child: Icon(
-              _iconFor(movement.type, isUp),
-              size: 17,
-              color: accent,
-            ),
+            child: Icon(_iconFor(movement.type, isUp), size: 17, color: accent),
           ),
           const SizedBox(width: 12),
           Expanded(

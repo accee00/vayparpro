@@ -318,7 +318,7 @@ class _StockHeader extends StatelessWidget {
           ),
         ),
         SizedBox.square(
-          dimension: 36,
+          dimension: 40,
           child: Tooltip(
             message: 'Stock history',
             child: OutlinedButton(

@@ -27,21 +27,46 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    _loadData(force: false);
-  }
-
-  void _loadData({required bool force}) {
     final storeBloc = context.read<StoreBloc>();
-    if (force || storeBloc.state.profile == null) {
+    if (storeBloc.state.profile == null) {
       storeBloc.add(const GetCurrentStoreProfile());
     }
-    context.read<BillingBloc>().add(LoadBills(force: force));
-    context.read<ProductBloc>().add(LoadProducts(force: force));
-
+    context.read<BillingBloc>().add(const LoadBills(force: false));
+    context.read<ProductBloc>().add(const LoadProducts(force: false));
     final udhaarBloc = context.read<UdhaarBloc>();
-    if (force || udhaarBloc.state.status == UdhaarStatus.initial) {
+    if (udhaarBloc.state.status == UdhaarStatus.initial) {
       udhaarBloc.add(const LoadCustomers());
     }
+  }
+
+  Future<void> _refresh() async {
+    final storeBloc = context.read<StoreBloc>();
+    final billingBloc = context.read<BillingBloc>();
+    final productBloc = context.read<ProductBloc>();
+    final udhaarBloc = context.read<UdhaarBloc>();
+
+    storeBloc.add(const GetCurrentStoreProfile());
+    billingBloc.add(const LoadBills(force: true));
+    productBloc.add(const LoadProducts(force: true));
+    udhaarBloc.add(const LoadCustomers());
+
+    await Future.wait([
+      billingBloc.stream.firstWhere(
+        (s) =>
+            s.status == BillingStatus.loaded ||
+            s.status == BillingStatus.failure,
+      ),
+      productBloc.stream.firstWhere(
+        (s) =>
+            s.status == ProductStatus.loaded ||
+            s.status == ProductStatus.failure,
+      ),
+      udhaarBloc.stream.firstWhere(
+        (s) =>
+            s.status == UdhaarStatus.loaded ||
+            s.status == UdhaarStatus.failure,
+      ),
+    ]).timeout(const Duration(seconds: 10), onTimeout: () => const []);
   }
 
   @override
@@ -78,8 +103,10 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       backgroundColor: c.bg,
       body: SafeArea(
+        bottom: false,
         child: RefreshIndicator(
-          onRefresh: () async => _loadData(force: true),
+          color: c.primary,
+          onRefresh: _refresh,
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 680),
@@ -118,7 +145,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const SizedBox(width: 12),
                       SizedBox.square(
-                        dimension: 36,
+                        dimension: 40,
                         child: Tooltip(
                           message: 'Store settings',
                           child: OutlinedButton(
@@ -154,7 +181,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       AppSummaryStat(label: 'BILLS', value: '$todayBillCount'),
                       AppSummaryStat(
-                        label: 'PENDING',
+                        label: 'TOTAL DUE',
                         value: Product.formatRupees(totalDue),
                         valueColor: totalDue > 0 ? c.udhaar : null,
                       ),

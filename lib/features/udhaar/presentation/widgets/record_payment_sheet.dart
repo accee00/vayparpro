@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vayparpro/core/extension/context_extension.dart';
+import 'package:vayparpro/core/theme/app_colors.dart';
 import 'package:vayparpro/core/theme/app_radius.dart';
 import 'package:vayparpro/core/utils/app_snackbar.dart';
 import 'package:vayparpro/core/widgets/app_text_field.dart';
@@ -306,7 +307,7 @@ class _ModeButton extends StatelessWidget {
           child: Text(
             label,
             style: context.textTheme.labelMedium?.copyWith(
-              color: selected ? Colors.white : c.textPrimary,
+              color: selected ? AppColors.onAccent(accent) : c.textPrimary,
               fontWeight: FontWeight.w700,
               fontSize: 13,
             ),

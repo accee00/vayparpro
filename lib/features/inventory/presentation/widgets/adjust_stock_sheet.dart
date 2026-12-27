@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vayparpro/core/extension/context_extension.dart';
 import 'package:vayparpro/core/route/app_routes.dart';
+import 'package:vayparpro/core/theme/app_colors.dart';
 import 'package:vayparpro/core/theme/app_radius.dart';
 import 'package:vayparpro/core/utils/app_snackbar.dart';
 import 'package:vayparpro/core/widgets/app_text_field.dart';
@@ -442,7 +443,9 @@ class _ReasonChip extends StatelessWidget {
             label,
             style: context.textTheme.labelSmall?.copyWith(
               color: selected
-                  ? (accent == c.primary ? c.onPrimary : Colors.white)
+                  ? (accent == c.primary
+                        ? c.onPrimary
+                        : AppColors.onAccent(accent))
                   : c.textPrimary,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
               fontSize: 11.5,

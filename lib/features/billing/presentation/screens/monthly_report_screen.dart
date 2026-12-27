@@ -181,7 +181,7 @@ class _MonthlyReportViewState extends State<_MonthlyReportView> {
       child: Row(
         children: [
           SizedBox.square(
-            dimension: 34,
+            dimension: 40,
             child: OutlinedButton(
               onPressed: () => Navigator.of(context).maybePop(),
               style: OutlinedButton.styleFrom(
@@ -209,7 +209,7 @@ class _MonthlyReportViewState extends State<_MonthlyReportView> {
             ),
           ),
           Container(
-            height: 34,
+            height: 40,
             decoration: BoxDecoration(
               color: c.surface,
               border: Border.all(color: c.borderStrong),
@@ -493,6 +493,16 @@ class _DailyBarChartCard extends StatelessWidget {
     final byDay = {for (final d in daily) d.date.day: d.total};
     final peakTotal = daily.map((d) => d.total).reduce((a, b) => a > b ? a : b);
 
+    DailySalesSummary? selectedSummary;
+    if (selectedDay != null) {
+      for (final d in daily) {
+        if (d.date.day == selectedDay) {
+          selectedSummary = d;
+          break;
+        }
+      }
+    }
+
     DailySalesSummary? peakSummary;
     for (final d in daily) {
       if (d.total == peakTotal) {
@@ -500,6 +510,13 @@ class _DailyBarChartCard extends StatelessWidget {
         break;
       }
     }
+
+    final headerSummary = selectedSummary ?? peakSummary;
+    final headerLabel = selectedSummary != null
+        ? 'Day ${headerSummary!.date.day} · ${Product.formatRupees(headerSummary.total)} (${headerSummary.billCount} ${headerSummary.billCount == 1 ? 'bill' : 'bills'})'
+        : headerSummary != null
+        ? 'Peak: Day ${headerSummary.date.day} · ${Product.formatRupees(headerSummary.total)}'
+        : null;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
@@ -515,12 +532,16 @@ class _DailyBarChartCard extends StatelessWidget {
             children: [
               const _SectionLabel('DAILY SALES'),
               const Spacer(),
-              if (peakSummary != null)
+              if (headerLabel != null)
                 Text(
-                  'Peak: Day ${peakSummary.date.day} · ${Product.formatRupees(peakSummary.total)}',
+                  headerLabel,
                   style: context.textTheme.labelSmall?.copyWith(
-                    color: c.textSecondary,
-                    fontWeight: FontWeight.w600,
+                    color: selectedSummary != null
+                        ? c.textPrimary
+                        : c.textSecondary,
+                    fontWeight: selectedSummary != null
+                        ? FontWeight.w700
+                        : FontWeight.w600,
                     fontSize: 11,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),

@@ -792,7 +792,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       child: Row(
         children: [
           SizedBox.square(
-            dimension: 34,
+            dimension: 40,
             child: OutlinedButton(
               onPressed: () => Navigator.of(context).maybePop(),
               style: OutlinedButton.styleFrom(

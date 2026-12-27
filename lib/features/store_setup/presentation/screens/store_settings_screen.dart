@@ -303,7 +303,7 @@ class _StoreSettingsScreenState extends State<StoreSettingsScreen> {
       child: Row(
         children: [
           SizedBox.square(
-            dimension: 34,
+            dimension: 40,
             child: OutlinedButton(
               onPressed: () => Navigator.of(context).maybePop(),
               style: OutlinedButton.styleFrom(

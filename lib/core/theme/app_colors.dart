@@ -57,4 +57,12 @@ class AppColors {
   static const warningDark = Color(0xFFFBBF24);
   static const errorDark = Color(0xFFF87171);
   static const infoDark = Color(0xFF60A5FA);
+
+  /// Returns a high-contrast foreground color (white or near-black) for text
+  /// or icons placed on top of [background].
+  static Color onAccent(Color background) {
+    return ThemeData.estimateBrightnessForColor(background) == Brightness.dark
+        ? Colors.white
+        : primaryLight;
+  }
 }

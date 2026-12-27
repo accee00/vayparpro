@@ -47,6 +47,7 @@ class AppTheme {
         thickness: 1,
       ),
       dialogTheme: _dialogTheme(AppCustomColors.light),
+      bottomSheetTheme: _bottomSheetTheme(AppCustomColors.light),
       switchTheme: _switchTheme(AppCustomColors.light),
       inputDecorationTheme: _inputTheme(AppCustomColors.light),
       textSelectionTheme: _selectionTheme(AppCustomColors.light),
@@ -89,10 +90,26 @@ class AppTheme {
         thickness: 1,
       ),
       dialogTheme: _dialogTheme(AppCustomColors.dark),
+      bottomSheetTheme: _bottomSheetTheme(AppCustomColors.dark),
       switchTheme: _switchTheme(AppCustomColors.dark),
       inputDecorationTheme: _inputTheme(AppCustomColors.dark),
       textSelectionTheme: _selectionTheme(AppCustomColors.dark),
       extensions: const <ThemeExtension<dynamic>>[AppCustomColors.dark],
+    );
+  }
+
+  static BottomSheetThemeData _bottomSheetTheme(AppCustomColors c) {
+    return BottomSheetThemeData(
+      backgroundColor: c.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      modalBackgroundColor: c.surface,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: c.borderStrong, width: 1),
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppRadius.lg),
+        ),
+      ),
     );
   }
 

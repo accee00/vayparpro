@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:vayparpro/core/extension/context_extension.dart';
 import 'package:vayparpro/core/route/app_routes.dart';
+import 'package:vayparpro/core/theme/app_colors.dart';
 import 'package:vayparpro/core/theme/app_radius.dart';
 import 'package:vayparpro/core/utils/app_snackbar.dart';
 import 'package:vayparpro/features/auth/presentation/widgets/auth_primary_button.dart';
@@ -303,7 +304,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       child: Row(
         children: [
           SizedBox.square(
-            dimension: 34,
+            dimension: 40,
             child: OutlinedButton(
               onPressed: () => Navigator.of(context).maybePop(),
               style: OutlinedButton.styleFrom(
@@ -689,7 +690,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             ? '${cust.name} (${Product.formatRupees(cust.totalDue)})'
                             : cust.name,
                         style: context.textTheme.labelSmall?.copyWith(
-                          color: selected ? Colors.white : c.textPrimary,
+                          color: selected
+                              ? AppColors.onAccent(c.udhaar)
+                              : c.textPrimary,
                           fontWeight: FontWeight.w700,
                           fontSize: 11.5,
                         ),
@@ -851,7 +854,9 @@ class _ModeButton extends StatelessWidget {
             mode.label,
             style: context.textTheme.labelSmall?.copyWith(
               color: selected
-                  ? (accent == c.primary ? c.onPrimary : Colors.white)
+                  ? (accent == c.primary
+                        ? c.onPrimary
+                        : AppColors.onAccent(accent))
                   : c.textSecondary,
               fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
               fontSize: 12,

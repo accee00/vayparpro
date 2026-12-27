@@ -29,7 +29,7 @@ class CustomerLedgerScreen extends StatefulWidget {
 }
 
 class _CustomerLedgerScreenState extends State<CustomerLedgerScreen> {
-  bool _awaitingBill = false;
+  String? _loadingBillId;
 
   @override
   void initState() {
@@ -51,9 +51,18 @@ class _CustomerLedgerScreenState extends State<CustomerLedgerScreen> {
   }
 
   void _openBill(String billId) {
-    if (billId.isEmpty || _awaitingBill) return;
-    _awaitingBill = true;
+    if (billId.isEmpty || _loadingBillId != null) return;
+    setState(() => _loadingBillId = billId);
     context.read<UdhaarBloc>().add(LoadUdhaarBillRequested(billId));
+  }
+
+  Future<void> _refresh() {
+    final bloc = context.read<UdhaarBloc>();
+    bloc.add(const LoadCustomers());
+    bloc.add(LoadCustomerLedger(widget.customer.id));
+    return bloc.stream
+        .firstWhere((s) => !s.loadingEntries)
+        .timeout(const Duration(seconds: 10), onTimeout: () => bloc.state);
   }
 
   @override
@@ -64,15 +73,15 @@ class _CustomerLedgerScreenState extends State<CustomerLedgerScreen> {
       listenWhen: (prev, curr) =>
           prev.status != curr.status || prev.openingBill != curr.openingBill,
       listener: (context, state) {
-        if (!_awaitingBill) return;
+        if (_loadingBillId == null) return;
         if (state.status == UdhaarStatus.billLoaded &&
             state.selectedBill != null) {
-          _awaitingBill = false;
+          setState(() => _loadingBillId = null);
           context.push(AppRoutes.receipt, extra: state.selectedBill);
         } else if (state.status == UdhaarStatus.failure &&
             !state.openingBill &&
             state.errorMessage != null) {
-          _awaitingBill = false;
+          setState(() => _loadingBillId = null);
           showAppSnackBar(
             context,
             state.errorMessage!,
@@ -111,7 +120,7 @@ class _CustomerLedgerScreenState extends State<CustomerLedgerScreen> {
                       child: Row(
                         children: [
                           SizedBox.square(
-                            dimension: 34,
+                            dimension: 40,
                             child: OutlinedButton(
                               onPressed: () => Navigator.of(context).maybePop(),
                               style: OutlinedButton.styleFrom(
@@ -165,7 +174,7 @@ class _CustomerLedgerScreenState extends State<CustomerLedgerScreen> {
                           ),
                           if (customer.hasDue) ...[
                             SizedBox.square(
-                              dimension: 34,
+                              dimension: 40,
                               child: Tooltip(
                                 message: 'Send reminder',
                                 child: OutlinedButton(
@@ -269,32 +278,54 @@ class _CustomerLedgerScreenState extends State<CustomerLedgerScreen> {
                       ),
                     ),
                     Expanded(
-                      child: state.loadingEntries && entries.isEmpty
-                          ? const Center(
-                              child: CircularProgressIndicator.adaptive(),
-                            )
-                          : entries.isEmpty
-                          ? const AppEmptyState(
-                              svgAsset: AppIcons.history,
-                              title: 'No entries yet',
-                              subtitle: 'Udhaar bills, manual additions, and payments will show up here.',
-                            )
-                          : ListView.separated(
-                              physics: const BouncingScrollPhysics(),
-                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-                              itemCount: entries.length,
-                              separatorBuilder: (_, _) =>
-                                  const SizedBox(height: 8),
-                              itemBuilder: (context, index) {
-                                final entry = entries[index];
-                                return _LedgerTile(
-                                  entry: entry,
-                                  onTap: entry.billId.isNotEmpty
-                                      ? () => _openBill(entry.billId)
-                                      : null,
-                                );
-                              },
-                            ),
+                      child: RefreshIndicator(
+                        color: c.primary,
+                        onRefresh: _refresh,
+                        child: state.loadingEntries && entries.isEmpty
+                            ? const Center(
+                                child: CircularProgressIndicator.adaptive(),
+                              )
+                            : entries.isEmpty
+                            ? ListView(
+                                physics: const AlwaysScrollableScrollPhysics(
+                                  parent: BouncingScrollPhysics(),
+                                ),
+                                children: const [
+                                  SizedBox(height: 48),
+                                  AppEmptyState(
+                                    svgAsset: AppIcons.history,
+                                    title: 'No entries yet',
+                                    subtitle: 'Udhaar bills, manual additions, and payments will show up here.',
+                                  ),
+                                ],
+                              )
+                            : ListView.separated(
+                                physics: const AlwaysScrollableScrollPhysics(
+                                  parent: BouncingScrollPhysics(),
+                                ),
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  0,
+                                  16,
+                                  20,
+                                ),
+                                itemCount: entries.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(height: 8),
+                                itemBuilder: (context, index) {
+                                  final entry = entries[index];
+                                  return _LedgerTile(
+                                    entry: entry,
+                                    isLoading:
+                                        _loadingBillId != null &&
+                                        _loadingBillId == entry.billId,
+                                    onTap: entry.billId.isNotEmpty
+                                        ? () => _openBill(entry.billId)
+                                        : null,
+                                  );
+                                },
+                              ),
+                      ),
                     ),
                     if (customer.hasDue)
                       Container(
@@ -338,9 +369,14 @@ class _CustomerLedgerScreenState extends State<CustomerLedgerScreen> {
 }
 
 class _LedgerTile extends StatelessWidget {
-  const _LedgerTile({required this.entry, this.onTap});
+  const _LedgerTile({
+    required this.entry,
+    this.isLoading = false,
+    this.onTap,
+  });
 
   final UdhaarEntry entry;
+  final bool isLoading;
   final VoidCallback? onTap;
 
   @override
@@ -448,7 +484,13 @@ class _LedgerTile extends StatelessWidget {
                   ),
                 ],
               ),
-              if (onTap != null) ...[
+              if (isLoading) ...[
+                const SizedBox(width: 8),
+                const SizedBox.square(
+                  dimension: 16,
+                  child: CircularProgressIndicator.adaptive(strokeWidth: 2),
+                ),
+              ] else if (onTap != null) ...[
                 const SizedBox(width: 4),
                 Icon(
                   Icons.chevron_right_rounded,

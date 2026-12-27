@@ -111,7 +111,7 @@ class _BillsScreenState extends State<BillsScreen> {
                                 ),
                               ),
                               SizedBox.square(
-                                dimension: 36,
+                                dimension: 40,
                                 child: Tooltip(
                                   message: 'Monthly report',
                                   child: OutlinedButton(

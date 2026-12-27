@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:vayparpro/core/extension/context_extension.dart';
+import 'package:vayparpro/core/theme/app_colors.dart';
 import 'package:vayparpro/core/theme/app_radius.dart';
 
 /// Shared rectangular filter pill matching VayparPro's Mono-Vivid geometry.
@@ -21,11 +22,9 @@ class AppFilterChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final activeColor = accentColor ?? c.primary;
-    final isDarkFill =
-        ThemeData.estimateBrightnessForColor(activeColor) == Brightness.dark;
     final activeTextColor = activeColor == c.primary
         ? c.onPrimary
-        : (isDarkFill ? Colors.white : const Color(0xFF0A0A0A));
+        : AppColors.onAccent(activeColor);
 
     return Material(
       color: selected ? activeColor : c.surface,

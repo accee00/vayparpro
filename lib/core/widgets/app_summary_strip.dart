@@ -73,16 +73,19 @@ class _SummaryStatCell extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 3),
-          Text(
-            stat.value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: context.textTheme.titleMedium?.copyWith(
-              color: stat.valueColor ?? c.textPrimary,
-              fontWeight: FontWeight.w800,
-              fontSize: 16,
-              letterSpacing: -0.3,
-              fontFeatures: const [FontFeature.tabularFigures()],
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              stat.value,
+              maxLines: 1,
+              style: context.textTheme.titleMedium?.copyWith(
+                color: stat.valueColor ?? c.textPrimary,
+                fontWeight: FontWeight.w800,
+                fontSize: 16,
+                letterSpacing: -0.3,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ),
         ],

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:vayparpro/core/extension/context_extension.dart';
+import 'package:vayparpro/core/theme/app_colors.dart';
 import 'package:vayparpro/core/theme/app_radius.dart';
 
 /// Shared Mono-Vivid confirmation dialog matching VayparPro's crisp `1px`
@@ -148,7 +149,7 @@ class AppDialog extends StatelessWidget {
                       style: FilledButton.styleFrom(
                         backgroundColor: isDestructive ? c.error : c.primary,
                         foregroundColor: isDestructive
-                            ? Colors.white
+                            ? AppColors.onAccent(c.error)
                             : c.onPrimary,
                         padding: const EdgeInsets.symmetric(vertical: 11),
                         shape: RoundedRectangleBorder(
