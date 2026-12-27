@@ -150,23 +150,30 @@ class _UdhaarScreenState extends State<UdhaarScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                SizedBox(
-                  height: 34,
-                  child: ListView.separated(
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: UdhaarFilter.values.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 6),
-                    itemBuilder: (context, index) {
-                      final f = UdhaarFilter.values[index];
-                      return AppFilterChip(
-                        label: f.label,
-                        selected: state.filter == f,
-                        onTap: () => context.read<UdhaarBloc>().add(
-                          UdhaarFilterChanged(f),
-                        ),
-                      );
-                    },
+                    child: Row(
+                      children: [
+                        for (
+                          int i = 0;
+                          i < UdhaarFilter.values.length;
+                          i++
+                        ) ...[
+                          AppFilterChip(
+                            label: UdhaarFilter.values[i].label,
+                            selected: state.filter == UdhaarFilter.values[i],
+                            onTap: () => context.read<UdhaarBloc>().add(
+                              UdhaarFilterChanged(UdhaarFilter.values[i]),
+                            ),
+                          ),
+                          if (i < UdhaarFilter.values.length - 1)
+                            const SizedBox(width: 6),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 10),

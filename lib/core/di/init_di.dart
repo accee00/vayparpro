@@ -20,8 +20,10 @@ import 'package:vayparpro/features/billing/domain/repositories/billing_repositor
 import 'package:vayparpro/features/billing/domain/usecases/cancel_bill_usecase.dart';
 import 'package:vayparpro/features/billing/domain/usecases/complete_bill_usecase.dart';
 import 'package:vayparpro/features/billing/domain/usecases/get_bill_by_id_usecase.dart';
+import 'package:vayparpro/features/billing/domain/usecases/get_bills_for_month_usecase.dart';
 import 'package:vayparpro/features/billing/domain/usecases/get_bills_usecase.dart';
 import 'package:vayparpro/features/billing/presentation/bloc/billing_bloc.dart';
+import 'package:vayparpro/features/billing/presentation/bloc/monthly_report_bloc.dart';
 import 'package:vayparpro/features/inventory/data/datasources/inventory_remote_data_source.dart';
 import 'package:vayparpro/features/inventory/data/repositories/inventory_repository_impl.dart';
 import 'package:vayparpro/features/inventory/domain/repositories/inventory_repository.dart';
@@ -214,6 +216,14 @@ void _initBilling() {
     )
     ..registerLazySingleton<GetBillByIdUseCase>(
       () => GetBillByIdUseCase(sl<BillingRepository>()),
+    )
+    ..registerLazySingleton<GetBillsForMonthUseCase>(
+      () => GetBillsForMonthUseCase(sl<BillingRepository>()),
+    )
+    ..registerFactory<MonthlyReportBloc>(
+      () => MonthlyReportBloc(
+        getBillsForMonthUseCase: sl<GetBillsForMonthUseCase>(),
+      ),
     )
     ..registerLazySingleton<CompleteBillUseCase>(
       () => CompleteBillUseCase(sl<BillingRepository>()),

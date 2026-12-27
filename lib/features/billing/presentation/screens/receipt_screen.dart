@@ -10,6 +10,7 @@ import 'package:vayparpro/core/services/printer/printer_settings_sheet.dart';
 import 'package:vayparpro/core/services/printer/thermal_printer_service.dart';
 import 'package:vayparpro/core/theme/app_radius.dart';
 import 'package:vayparpro/core/utils/app_snackbar.dart';
+import 'package:vayparpro/core/widgets/app_confirm_dialog.dart';
 import 'package:vayparpro/features/auth/presentation/widgets/auth_primary_button.dart';
 import 'package:vayparpro/features/billing/domain/entities/bill.dart';
 import 'package:vayparpro/features/billing/presentation/bloc/billing_bloc.dart';
@@ -338,41 +339,24 @@ class _CancelBillDialogState extends State<_CancelBillDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Cancel this bill?'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text(
-            'The bill stays in history marked Cancelled and sold stock will be returned to inventory.',
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _reasonController,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'Reason (optional)',
-              hintText: 'e.g. Wrong item billed',
-            ),
-          ),
-        ],
+    return AppDialog(
+      icon: Icons.cancel_outlined,
+      title: 'Cancel this bill?',
+      message:
+          'The bill stays in history marked Cancelled and sold stock will be returned to inventory.',
+      isDestructive: true,
+      cancelLabel: 'Keep bill',
+      confirmLabel: 'Cancel bill',
+      onCancel: () => Navigator.of(context).pop(),
+      onConfirm: () => Navigator.of(context).pop(_reasonController.text.trim()),
+      body: TextField(
+        controller: _reasonController,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: const InputDecoration(
+          labelText: 'Reason (optional)',
+          hintText: 'e.g. Wrong item billed',
+        ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Keep bill'),
-        ),
-        FilledButton(
-          onPressed: () =>
-              Navigator.of(context).pop(_reasonController.text.trim()),
-          style: FilledButton.styleFrom(
-            backgroundColor: context.colors.error,
-            foregroundColor: Colors.white,
-          ),
-          child: const Text('Cancel bill'),
-        ),
-      ],
     );
   }
 }

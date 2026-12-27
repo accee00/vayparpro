@@ -8,6 +8,8 @@ import 'package:vayparpro/core/services/printer/thermal_printer_service.dart';
 import 'package:vayparpro/core/theme/app_radius.dart';
 import 'package:vayparpro/core/utils/app_snackbar.dart';
 import 'package:vayparpro/core/utils/validators.dart';
+import 'package:vayparpro/core/widgets/app_confirm_dialog.dart';
+import 'package:vayparpro/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:vayparpro/features/auth/presentation/widgets/auth_primary_button.dart';
 
 import '../../domain/entities/store_profile.dart';
@@ -160,6 +162,20 @@ class _StoreSettingsScreenState extends State<StoreSettingsScreen> {
 
   void _openPreview() {
     showReceiptPreviewSheet(context, profile: _profile);
+  }
+
+  Future<void> _confirmSignOut() async {
+    final shouldLogout = await showAppConfirmDialog(
+      context,
+      icon: Icons.logout_rounded,
+      title: 'Sign out?',
+      message: 'You will need to sign in again to access your store.',
+      confirmLabel: 'Sign out',
+      isDestructive: true,
+    );
+    if (shouldLogout && mounted) {
+      context.read<AuthBloc>().add(const AuthLogOutRequested());
+    }
   }
 
   Future<void> _saveAndContinue() async {
@@ -468,6 +484,20 @@ class _StoreSettingsScreenState extends State<StoreSettingsScreen> {
             ),
           ],
         ),
+        const SizedBox(height: 18),
+        const _SectionLabel('ACCOUNT'),
+        const SizedBox(height: 7),
+        _GroupCard(
+          children: [
+            _ProfileRow(
+              icon: Icons.logout_rounded,
+              label: 'Sign out',
+              value: '',
+              accentColor: c.error,
+              onTap: _confirmSignOut,
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -654,7 +684,6 @@ class _ToggleRow extends StatelessWidget {
           Switch.adaptive(
             value: value,
             onChanged: onChanged,
-            activeTrackColor: c.primary,
           ),
         ],
       ),

@@ -49,6 +49,9 @@ class AppRoutes {
   static const String receipt = '/bills/receipt';
   static const String receiptName = 'receipt';
 
+  static const String monthlyReport = '/reports';
+  static const String monthlyReportName = 'monthlyReport';
+
   static const String scan = '/scan';
   static const String scanName = 'scan';
 }

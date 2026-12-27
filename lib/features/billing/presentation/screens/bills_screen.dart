@@ -110,6 +110,32 @@ class _BillsScreenState extends State<BillsScreen> {
                                   ],
                                 ),
                               ),
+                              SizedBox.square(
+                                dimension: 36,
+                                child: Tooltip(
+                                  message: 'Monthly report',
+                                  child: OutlinedButton(
+                                    onPressed: () =>
+                                        context.push(AppRoutes.monthlyReport),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: c.textPrimary,
+                                      backgroundColor: c.surface,
+                                      side: BorderSide(color: c.borderStrong),
+                                      padding: EdgeInsets.zero,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(
+                                          AppRadius.md,
+                                        ),
+                                      ),
+                                    ),
+                                    child: const Icon(
+                                      Icons.bar_chart_rounded,
+                                      size: 18,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
                               FilledButton.icon(
                                 onPressed: () =>
                                     context.push(AppRoutes.billing),

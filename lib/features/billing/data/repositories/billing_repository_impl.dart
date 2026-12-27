@@ -41,6 +41,28 @@ class BillingRepositoryImpl implements BillingRepository {
   }
 
   @override
+  Future<Either<Failure, List<Bill>>> getBillsForMonth(DateTime month) async {
+    try {
+      final list = await _remoteDataSource.getBillsForMonth(month);
+      return right(list);
+    } on FirebaseAuthException catch (e, st) {
+      logError('[getBillsForMonth] FirebaseAuthException(${e.code})', e, st);
+      return left(
+        const Failure(
+          'Please sign in again to load monthly reports.',
+          errorType: ErrorType.auth,
+        ),
+      );
+    } on FirebaseException catch (e, st) {
+      logError('[getBillsForMonth] FirebaseException(${e.code})', e, st);
+      return left(_mapFirebaseException(e));
+    } catch (e, st) {
+      logError('[getBillsForMonth] Unexpected error', e, st);
+      return left(const Failure('Something went wrong. Please try again.'));
+    }
+  }
+
+  @override
   Future<Either<Failure, Bill?>> getBillById(String billId) async {
     try {
       final bill = await _remoteDataSource.getBillById(billId);

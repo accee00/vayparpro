@@ -46,6 +46,8 @@ class AppTheme {
         color: AppColors.borderLight,
         thickness: 1,
       ),
+      dialogTheme: _dialogTheme(AppCustomColors.light),
+      switchTheme: _switchTheme(AppCustomColors.light),
       inputDecorationTheme: _inputTheme(AppCustomColors.light),
       textSelectionTheme: _selectionTheme(AppCustomColors.light),
       extensions: const <ThemeExtension<dynamic>>[AppCustomColors.light],
@@ -86,9 +88,51 @@ class AppTheme {
         color: AppColors.borderDark,
         thickness: 1,
       ),
+      dialogTheme: _dialogTheme(AppCustomColors.dark),
+      switchTheme: _switchTheme(AppCustomColors.dark),
       inputDecorationTheme: _inputTheme(AppCustomColors.dark),
       textSelectionTheme: _selectionTheme(AppCustomColors.dark),
       extensions: const <ThemeExtension<dynamic>>[AppCustomColors.dark],
+    );
+  }
+
+  static SwitchThemeData _switchTheme(AppCustomColors c) {
+    return SwitchThemeData(
+      trackColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return c.cash;
+        return c.surfaceMuted;
+      }),
+      thumbColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return Colors.white;
+        return c.textSecondary;
+      }),
+      trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return Colors.transparent;
+        return c.borderStrong;
+      }),
+    );
+  }
+
+  static DialogThemeData _dialogTheme(AppCustomColors c) {
+    return DialogThemeData(
+      backgroundColor: c.surface,
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: c.borderStrong, width: 1),
+        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.lg)),
+      ),
+      titleTextStyle: TextStyle(
+        color: c.textPrimary,
+        fontWeight: FontWeight.w800,
+        fontSize: 17,
+        letterSpacing: -0.3,
+      ),
+      contentTextStyle: TextStyle(
+        color: c.textSecondary,
+        fontSize: 13,
+        height: 1.45,
+      ),
     );
   }
 

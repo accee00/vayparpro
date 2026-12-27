@@ -21,6 +21,11 @@ class AppFilterChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final activeColor = accentColor ?? c.primary;
+    final isDarkFill =
+        ThemeData.estimateBrightnessForColor(activeColor) == Brightness.dark;
+    final activeTextColor = activeColor == c.primary
+        ? c.onPrimary
+        : (isDarkFill ? Colors.white : const Color(0xFF0A0A0A));
 
     return Material(
       color: selected ? activeColor : c.surface,
@@ -40,9 +45,7 @@ class AppFilterChip extends StatelessWidget {
           child: Text(
             label,
             style: context.textTheme.labelSmall?.copyWith(
-              color: selected
-                  ? (activeColor == c.primary ? c.onPrimary : Colors.white)
-                  : c.textSecondary,
+              color: selected ? activeTextColor : c.textSecondary,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
               fontSize: 11.5,
               letterSpacing: 0.1,

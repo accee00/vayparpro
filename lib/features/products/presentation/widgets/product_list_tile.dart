@@ -192,7 +192,6 @@ class ProductListTile extends StatelessWidget {
                               child: Switch.adaptive(
                                 value: product.isActive,
                                 onChanged: onToggleActive,
-                                activeTrackColor: c.primary,
                               ),
                             ),
                           ),

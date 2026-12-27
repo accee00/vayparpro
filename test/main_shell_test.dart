@@ -14,7 +14,11 @@ import 'package:vayparpro/features/auth/domain/usecases/log_out_usecase.dart';
 import 'package:vayparpro/features/auth/domain/usecases/sign_in_usecase.dart';
 import 'package:vayparpro/features/auth/domain/usecases/sign_up_usecase.dart';
 import 'package:vayparpro/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:vayparpro/features/billing/presentation/bloc/billing_bloc.dart';
 import 'package:vayparpro/features/home/presentation/screens/home_screen.dart';
+import 'package:vayparpro/features/products/presentation/bloc/product_bloc.dart';
+import 'package:vayparpro/features/udhaar/presentation/bloc/udhaar_bloc.dart';
+import 'helpers/fake_blocs.dart';
 import 'package:vayparpro/features/home/presentation/screens/main_shell_screen.dart';
 import 'package:vayparpro/features/home/presentation/screens/scan_placeholder_screen.dart';
 import 'package:vayparpro/features/home/presentation/screens/tab_placeholder_screen.dart';
@@ -135,6 +139,9 @@ Widget _shellApp({ThemeData? theme}) {
           getStoreProfileUseCase: GetStoreProfileUseCase(storeRepo),
         ),
       ),
+      BlocProvider<ProductBloc>(create: (_) => createEmptyProductBloc()),
+      BlocProvider<BillingBloc>(create: (_) => createEmptyBillingBloc()),
+      BlocProvider<UdhaarBloc>(create: (_) => createEmptyUdhaarBloc()),
     ],
     child: MaterialApp.router(
       theme: theme ?? AppTheme.lightTheme,

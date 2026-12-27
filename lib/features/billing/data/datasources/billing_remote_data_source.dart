@@ -16,6 +16,8 @@ import 'package:vayparpro/features/udhaar/domain/entities/udhaar_entry.dart';
 abstract interface class BillingRemoteDataSource {
   Future<List<BillModel>> getBills();
 
+  Future<List<BillModel>> getBillsForMonth(DateTime month);
+
   Future<BillModel?> getBillById(String billId);
 
   Future<CompleteBillResult> completeBill({
@@ -85,6 +87,27 @@ class BillingRemoteDataSourceImpl implements BillingRemoteDataSource {
     final snapshot = await _billsRef(uid)
         .orderBy('createdAt', descending: true)
         .limit(50)
+        .get();
+    return snapshot.docs
+        .map(
+          (doc) => BillModel.fromJson({
+            ...doc.data(),
+            'id': doc.id,
+            'storeId': doc.data()['storeId'] ?? uid,
+          }),
+        )
+        .toList();
+  }
+
+  @override
+  Future<List<BillModel>> getBillsForMonth(DateTime month) async {
+    final uid = _requireUid();
+    final start = DateTime(month.year, month.month);
+    final end = DateTime(month.year, month.month + 1);
+    final snapshot = await _billsRef(uid)
+        .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+        .where('createdAt', isLessThan: Timestamp.fromDate(end))
+        .orderBy('createdAt', descending: true)
         .get();
     return snapshot.docs
         .map(

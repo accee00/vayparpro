@@ -21,6 +21,18 @@ class _FakeBillingRepository implements BillingRepository {
       right(List<Bill>.from(_bills));
 
   @override
+  Future<Either<Failure, List<Bill>>> getBillsForMonth(DateTime month) async =>
+      right(
+        _bills
+            .where(
+              (b) =>
+                  b.createdAt.year == month.year &&
+                  b.createdAt.month == month.month,
+            )
+            .toList(),
+      );
+
+  @override
   Future<Either<Failure, Bill?>> getBillById(String billId) async {
     for (final b in _bills) {
       if (b.id == billId) return right(b);

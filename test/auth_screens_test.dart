@@ -17,7 +17,11 @@ import 'package:vayparpro/features/auth/presentation/screens/onboarding_screen.d
 import 'package:vayparpro/features/auth/presentation/screens/sign_in_screen.dart';
 import 'package:vayparpro/features/auth/presentation/screens/sign_up_screen.dart';
 import 'package:vayparpro/features/auth/presentation/screens/splash_screen.dart';
+import 'package:vayparpro/features/billing/presentation/bloc/billing_bloc.dart';
 import 'package:vayparpro/features/home/presentation/screens/home_screen.dart';
+import 'package:vayparpro/features/products/presentation/bloc/product_bloc.dart';
+import 'package:vayparpro/features/udhaar/presentation/bloc/udhaar_bloc.dart';
+import 'helpers/fake_blocs.dart';
 import 'package:vayparpro/features/store_setup/domain/entities/store_profile.dart';
 import 'package:vayparpro/features/store_setup/domain/repositories/store_setup_repository.dart';
 import 'package:vayparpro/features/store_setup/domain/usecases/get_store_profile_usecase.dart';
@@ -122,6 +126,9 @@ Widget _app(
     providers: [
       BlocProvider<AuthBloc>(create: (_) => bloc),
       BlocProvider<StoreBloc>(create: (_) => storeBloc),
+      BlocProvider<ProductBloc>(create: (_) => createEmptyProductBloc()),
+      BlocProvider<BillingBloc>(create: (_) => createEmptyBillingBloc()),
+      BlocProvider<UdhaarBloc>(create: (_) => createEmptyUdhaarBloc()),
     ],
     child: MaterialApp.router(
       theme: theme ?? AppTheme.lightTheme,

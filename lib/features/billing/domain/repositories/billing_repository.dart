@@ -38,6 +38,8 @@ class CancelBillResult extends Equatable {
 abstract interface class BillingRepository {
   Future<Either<Failure, List<Bill>>> getBills();
 
+  Future<Either<Failure, List<Bill>>> getBillsForMonth(DateTime month);
+
   Future<Either<Failure, Bill?>> getBillById(String billId);
 
   Future<Either<Failure, CompleteBillResult>> completeBill({

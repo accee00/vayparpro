@@ -8,6 +8,7 @@ import '../../features/billing/domain/entities/bill.dart';
 import '../../features/billing/presentation/screens/billing_screen.dart';
 import '../../features/billing/presentation/screens/bills_screen.dart';
 import '../../features/billing/presentation/screens/checkout_screen.dart';
+import '../../features/billing/presentation/screens/monthly_report_screen.dart';
 import '../../features/billing/presentation/screens/receipt_screen.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
 import '../../features/home/presentation/screens/main_shell_screen.dart';
@@ -90,6 +91,11 @@ final GoRouter appRouter = GoRouter(
       path: AppRoutes.receipt,
       name: AppRoutes.receiptName,
       builder: (context, state) => ReceiptScreen(bill: state.extra as Bill),
+    ),
+    GoRoute(
+      path: AppRoutes.monthlyReport,
+      name: AppRoutes.monthlyReportName,
+      builder: (context, state) => const MonthlyReportScreen(),
     ),
     GoRoute(
       path: AppRoutes.customerLedger,

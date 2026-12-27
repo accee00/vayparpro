@@ -6,6 +6,7 @@ import 'package:vayparpro/core/route/app_routes.dart';
 import 'package:vayparpro/core/theme/app_radius.dart';
 import 'package:vayparpro/core/utils/app_snackbar.dart';
 import 'package:vayparpro/core/utils/validators.dart';
+import 'package:vayparpro/core/widgets/app_confirm_dialog.dart';
 import 'package:vayparpro/core/widgets/app_text_field.dart';
 import 'package:vayparpro/features/auth/presentation/widgets/auth_primary_button.dart';
 import 'package:vayparpro/features/inventory/presentation/widgets/adjust_stock_sheet.dart';
@@ -178,34 +179,18 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     required String barcode,
     required Product existing,
   }) async {
-    final c = context.colors;
-    final openExisting = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Barcode already in use'),
-        content: Text(
+    final openExisting = await showAppConfirmDialog(
+      context,
+      icon: Icons.qr_code_2_rounded,
+      title: 'Barcode already in use',
+      message:
           '"$barcode" is already assigned to "${existing.name}" '
-          '(${Product.formatRupees(existing.effectivePrice)}/${existing.unit.symbol}).\n\n'
+          '(${Product.formatRupees(existing.effectivePrice)}/${existing.unit.symbol}). '
           'Each barcode can only belong to one product.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: c.primary,
-              foregroundColor: c.onPrimary,
-            ),
-            child: const Text('Edit existing'),
-          ),
-        ],
-      ),
+      confirmLabel: 'Edit existing',
     );
 
-    if (openExisting == true && mounted) {
+    if (openExisting && mounted) {
       context.pushReplacement(AppRoutes.productForm, extra: existing);
     }
   }
@@ -311,31 +296,17 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     final p = widget.initialProduct;
     if (p == null || p.id.isEmpty) return;
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete product?'),
-        content: Text(
+    final confirmed = await showAppConfirmDialog(
+      context,
+      icon: Icons.delete_outline_rounded,
+      title: 'Delete product?',
+      message:
           'Remove "${p.name}" from your catalogue? You can also mark it inactive to keep history.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: context.colors.error,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+      confirmLabel: 'Delete',
+      isDestructive: true,
     );
 
-    if (confirmed == true && mounted) {
+    if (confirmed && mounted) {
       _submitted = true;
       context.read<ProductBloc>().add(DeleteProductRequested(p.id));
     }
@@ -753,7 +724,6 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                                         value: _isActive,
                                         onChanged: (v) =>
                                             setState(() => _isActive = v),
-                                        activeTrackColor: c.primary,
                                       ),
                                     ],
                                   ),
