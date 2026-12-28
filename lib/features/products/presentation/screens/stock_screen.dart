@@ -201,8 +201,7 @@ class _StockScreenState extends State<StockScreen> {
                                 svgAsset: AppIcons.stock,
                                 iconColor: c.ochre,
                                 title: 'No products yet',
-                                subtitle:
-                                    'Add packaged goods (pcs/pack) or loose items (g/kg/ml/l) to start billing and tracking stock.',
+                                subtitle: 'Add packaged goods (pcs/pack) or loose items (g/kg/ml/l) to start billing and tracking stock.',
                                 actionLabel: 'Add first product',
                                 actionIcon: Icons.add_rounded,
                                 onAction: _openAddProduct,
@@ -214,8 +213,7 @@ class _StockScreenState extends State<StockScreen> {
                               child: AppEmptyState(
                                 svgAsset: AppIcons.searchOff,
                                 title: 'No matching products',
-                                subtitle:
-                                    'Try a different name, barcode, or clear your filters.',
+                                subtitle: 'Try a different name, barcode, or clear your filters.',
                                 actionLabel: 'Clear filters',
                                 onAction: _clearAllFilters,
                               ),
@@ -229,7 +227,7 @@ class _StockScreenState extends State<StockScreen> {
                                       crossAxisCount: 2,
                                       mainAxisSpacing: 10,
                                       crossAxisSpacing: 10,
-                                      mainAxisExtent: 98,
+                                      mainAxisExtent: 86,
                                     ),
                                 delegate: SliverChildBuilderDelegate(
                                   (context, index) =>
@@ -267,9 +265,6 @@ class _StockScreenState extends State<StockScreen> {
       product: product,
       onTap: () => _openEditProduct(product),
       onAdjustStock: () => showAdjustStockSheet(context, product: product),
-      onToggleActive: (active) => context.read<ProductBloc>().add(
-        ToggleProductActiveRequested(productId: product.id, isActive: active),
-      ),
     );
   }
 }

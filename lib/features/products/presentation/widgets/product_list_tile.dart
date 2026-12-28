@@ -9,13 +9,11 @@ class ProductListTile extends StatelessWidget {
     super.key,
     required this.product,
     required this.onTap,
-    required this.onToggleActive,
     this.onAdjustStock,
   });
 
   final Product product;
   final VoidCallback onTap;
-  final ValueChanged<bool> onToggleActive;
   final VoidCallback? onAdjustStock;
 
   @override
@@ -51,14 +49,7 @@ class ProductListTile extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              border: Border.all(
-                color: product.isOutOfStock
-                    ? c.error.withValues(alpha: 0.45)
-                    : product.isLowStock
-                    ? c.ochre.withValues(alpha: 0.45)
-                    : c.borderStrong,
-                width: 1,
-              ),
+              border: Border.all(color: c.borderStrong, width: 1),
               borderRadius: BorderRadius.circular(AppRadius.md),
             ),
             child: Row(
@@ -127,74 +118,52 @@ class ProductListTile extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 5),
-                      Row(
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Expanded(
-                            child: Wrap(
-                              spacing: 6,
-                              runSpacing: 4,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                if (product.category.trim().isNotEmpty)
-                                  Text(
-                                    product.category.trim(),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: context.textTheme.labelSmall
-                                        ?.copyWith(
-                                          color: c.textSecondary,
-                                          fontWeight: FontWeight.w500,
-                                          fontSize: 11.5,
-                                        ),
-                                  ),
-                                _MetaBadge(
-                                  label: stockLabel,
-                                  color: stockColor,
-                                  icon: onAdjustStock != null
-                                      ? Icons.swap_vert_rounded
-                                      : null,
-                                  highlighted:
-                                      product.isLowStock ||
-                                      product.isOutOfStock,
-                                  onTap: onAdjustStock,
-                                ),
-                                if (product.barcodes.isNotEmpty)
-                                  _MetaBadge(
-                                    icon: Icons.qr_code_rounded,
-                                    label: product.barcodes.length == 1
-                                        ? '1 code'
-                                        : '${product.barcodes.length} codes',
-                                    color: c.textTertiary,
-                                  ),
-                                if (product.hasDiscount)
-                                  Text(
-                                    Product.formatRupees(product.sellingPrice),
-                                    style: context.textTheme.labelSmall
-                                        ?.copyWith(
-                                          color: c.textTertiary,
-                                          decoration:
-                                              TextDecoration.lineThrough,
-                                          fontSize: 11,
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures(),
-                                          ],
-                                        ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          SizedBox(
-                            height: 28,
-                            child: Transform.scale(
-                              scale: 0.78,
-                              alignment: Alignment.centerRight,
-                              child: Switch.adaptive(
-                                value: product.isActive,
-                                onChanged: onToggleActive,
+                          if (product.category.trim().isNotEmpty)
+                            Text(
+                              product.category.trim(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.textTheme.labelSmall?.copyWith(
+                                color: c.textSecondary,
+                                fontWeight: FontWeight.w500,
+                                fontSize: 11.5,
                               ),
                             ),
+                          _MetaBadge(
+                            label: stockLabel,
+                            color: stockColor,
+                            icon: onAdjustStock != null
+                                ? Icons.swap_vert_rounded
+                                : null,
+                            highlighted:
+                                product.isLowStock || product.isOutOfStock,
+                            onTap: onAdjustStock,
                           ),
+                          if (product.barcodes.isNotEmpty)
+                            _MetaBadge(
+                              icon: Icons.qr_code_rounded,
+                              label: product.barcodes.length == 1
+                                  ? '1 code'
+                                  : '${product.barcodes.length} codes',
+                              color: c.textTertiary,
+                            ),
+                          if (product.hasDiscount)
+                            Text(
+                              Product.formatRupees(product.sellingPrice),
+                              style: context.textTheme.labelSmall?.copyWith(
+                                color: c.textTertiary,
+                                decoration: TextDecoration.lineThrough,
+                                fontSize: 11,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
                         ],
                       ),
                     ],
