@@ -7,4 +7,8 @@ enum ScanMode {
   /// Picker mode (e.g. from Add/Edit Product): immediately pops back with the
   /// scanned barcode string.
   pickBarcode,
+
+  /// Continuous billing mode (from New bill): adds each matched product straight
+  /// into `BillingBloc` while keeping the camera open for rapid multi-item scans.
+  addToCart,
 }

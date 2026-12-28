@@ -45,40 +45,47 @@ class _BillingScreenState extends State<BillingScreen> {
   };
 
   Future<void> _scanAndAdd() async {
-    final code = await context.push<String>(
-      AppRoutes.scan,
-      extra: ScanMode.pickBarcode,
-    );
-    if (!mounted || code == null || code.trim().isEmpty) return;
+    await context.push(AppRoutes.scan, extra: ScanMode.addToCart);
+  }
 
-    final normalized = code.trim().toLowerCase();
-    final products = context.read<ProductBloc>().state.products;
-    Product? match;
-    for (final p in products) {
-      if (p.barcodes.any((b) => b.trim().toLowerCase() == normalized)) {
-        match = p;
-        break;
-      }
-    }
-
-    if (match != null) {
-      if (!match.isActive) {
-        showAppSnackBar(
-          context,
-          '"${match.name}" is marked inactive',
-          type: SnackBarType.failure,
-        );
-        return;
-      }
-      context.read<BillingBloc>().add(AddProductToCart(match));
-      showAppSnackBar(context, 'Added ${match.name}');
-    } else {
-      showAppSnackBar(
-        context,
-        'No product found for barcode $code',
-        type: SnackBarType.failure,
+  Future<void> _addProductFromSearch(Product product) async {
+    if (product.productType == ProductType.loose) {
+      final existing = context.read<BillingBloc>().state.cartItems.where(
+        (i) => i.product.id == product.id,
       );
+      final initialQty = existing.isNotEmpty
+          ? existing.first.quantity
+          : (product.unit == ProductUnit.g || product.unit == ProductUnit.ml
+                ? 250.0
+                : 0.5);
+      final qty = await showModalBottomSheet<double>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: context.colors.surface,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadius.lg),
+          ),
+        ),
+        builder: (_) => _EditQuantitySheet(
+          item: CartItem(product: product, quantity: initialQty),
+        ),
+      );
+      if (!mounted || qty == null) return;
+      final billingBloc = context.read<BillingBloc>();
+      if (existing.isEmpty) {
+        billingBloc.add(AddProductToCart(product, quantity: qty));
+      } else {
+        billingBloc.add(
+          UpdateCartItemQuantity(productId: product.id, quantity: qty),
+        );
+      }
+      setState(() => _searchController.clear());
+      return;
     }
+
+    context.read<BillingBloc>().add(AddProductToCart(product));
+    setState(() => _searchController.clear());
   }
 
   Future<void> _editQuantity(CartItem item) async {
@@ -163,10 +170,12 @@ class _BillingScreenState extends State<BillingScreen> {
             return BlocBuilder<BillingBloc, BillingState>(
               builder: (context, billState) {
                 final query = _searchController.text.trim();
-                final matchingProducts = productState.products
-                    .where((p) => p.isActive && p.matchesQuery(query))
-                    .take(query.isEmpty ? 6 : 10)
-                    .toList(growable: false);
+                final matchingProducts = query.isEmpty
+                    ? const <Product>[]
+                    : productState.products
+                          .where((p) => p.isActive && p.matchesQuery(query))
+                          .take(15)
+                          .toList(growable: false);
 
                 return LayoutBuilder(
                   builder: (context, constraints) {
@@ -184,6 +193,8 @@ class _BillingScreenState extends State<BillingScreen> {
                                       child: _buildCataloguePanel(
                                         context,
                                         matchingProducts,
+                                        billState,
+                                        query: query,
                                       ),
                                     ),
                                     VerticalDivider(width: 1, color: c.border),
@@ -200,6 +211,7 @@ class _BillingScreenState extends State<BillingScreen> {
                                   context,
                                   matchingProducts,
                                   billState,
+                                  query: query,
                                 ),
                         ),
                         if (!billState.isCartEmpty)
@@ -275,7 +287,7 @@ class _BillingScreenState extends State<BillingScreen> {
             controller: _searchController,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              hintText: 'Search product or barcode…',
+              hintText: 'Search name or barcode…',
               prefixIcon: Icon(
                 Icons.search_rounded,
                 size: 19,
@@ -331,75 +343,192 @@ class _BillingScreenState extends State<BillingScreen> {
     );
   }
 
-  Widget _buildQuickPickChips(BuildContext context, List<Product> products) {
+  Widget _buildSearchResultsCard(
+    BuildContext context,
+    List<Product> products,
+    BillingState billState, {
+    required String query,
+  }) {
     final c = context.colors;
     if (products.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Text(
-          'No active products match. Add items in Stock first.',
-          style: context.textTheme.bodySmall?.copyWith(color: c.textTertiary),
+      return Material(
+        color: c.surface,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: c.borderStrong),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+          child: Text(
+            'No active products match "$query"',
+            textAlign: TextAlign.center,
+            style: context.textTheme.bodySmall?.copyWith(color: c.textTertiary),
+          ),
         ),
       );
     }
 
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: [
-        for (final p in products)
-          Material(
-            color: c.surface,
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            child: InkWell(
-              onTap: () => context.read<BillingBloc>().add(AddProductToCart(p)),
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  border: Border.all(color: c.borderStrong),
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      p.name,
-                      style: context.textTheme.labelSmall?.copyWith(
-                        color: c.textPrimary,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 11.5,
-                      ),
+    final qtyByProductId = {
+      for (final item in billState.cartItems) item.product.id: item.quantity,
+    };
+
+    return Material(
+      color: c.surface,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: c.borderStrong),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (int i = 0; i < products.length; i++) ...[
+            if (i > 0) Divider(height: 1, color: c.border),
+            Builder(
+              builder: (context) {
+                final p = products[i];
+                final inCartQty = qtyByProductId[p.id] ?? 0;
+                final stockColor = p.isOutOfStock
+                    ? c.error
+                    : p.isLowStock
+                    ? c.ochre
+                    : c.textSecondary;
+                final stockText = p.isOutOfStock
+                    ? 'Out · ${p.formattedStock}'
+                    : p.isLowStock
+                    ? 'Low · ${p.formattedStock}'
+                    : p.formattedStock;
+                final subtitleParts = <String>[
+                  if (p.category.trim().isNotEmpty) p.category.trim(),
+                  stockText,
+                ];
+
+                return InkWell(
+                  onTap: () => _addProductFromSearch(p),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
                     ),
-                    const SizedBox(width: 5),
-                    Text(
-                      Product.formatRupees(p.effectivePrice),
-                      style: context.textTheme.labelSmall?.copyWith(
-                        color: c.cash,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 11,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                p.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: context.textTheme.bodyMedium?.copyWith(
+                                  color: c.textPrimary,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13.5,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                subtitleParts.join(' · '),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: context.textTheme.labelSmall?.copyWith(
+                                  color: stockColor,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          Product.formatRupees(p.effectivePrice),
+                          style: context.textTheme.bodyMedium?.copyWith(
+                            color: c.textPrimary,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13.5,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          height: 28,
+                          constraints: const BoxConstraints(minWidth: 28),
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          decoration: BoxDecoration(
+                            color: inCartQty > 0
+                                ? c.cash.withValues(alpha: 0.14)
+                                : c.stage,
+                            border: Border.all(
+                              color: inCartQty > 0
+                                  ? c.cash.withValues(alpha: 0.45)
+                                  : c.borderStrong,
+                            ),
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
+                          ),
+                          alignment: Alignment.center,
+                          child: inCartQty > 0
+                              ? Text(
+                                  Product.formatQuantity(inCartQty),
+                                  style: TextStyle(
+                                    color: c.cash,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 11.5,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                )
+                              : Icon(
+                                  Icons.add_rounded,
+                                  size: 16,
+                                  color: c.textPrimary,
+                                ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
+                  ),
+                );
+              },
             ),
-          ),
-      ],
+          ],
+        ],
+      ),
     );
   }
 
-  Widget _buildCataloguePanel(BuildContext context, List<Product> products) {
+  Widget _buildCataloguePanel(
+    BuildContext context,
+    List<Product> products,
+    BillingState billState, {
+    required String query,
+  }) {
+    final c = context.colors;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
       children: [
         _buildSearchAndScan(context),
         const SizedBox(height: 12),
-        _buildQuickPickChips(context, products),
+        if (query.isNotEmpty)
+          _buildSearchResultsCard(context, products, billState, query: query)
+        else
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 48),
+            child: Column(
+              children: [
+                Icon(Icons.search_rounded, size: 34, color: c.textTertiary),
+                const SizedBox(height: 8),
+                Text(
+                  'Type a product name or scan a barcode',
+                  textAlign: TextAlign.center,
+                  style: context.textTheme.bodySmall?.copyWith(
+                    color: c.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }
@@ -407,8 +536,9 @@ class _BillingScreenState extends State<BillingScreen> {
   Widget _buildPhoneBody(
     BuildContext context,
     List<Product> products,
-    BillingState billState,
-  ) {
+    BillingState billState, {
+    required String query,
+  }) {
     final c = context.colors;
     final bottomInset = billState.isCartEmpty
         ? MediaQuery.paddingOf(context).bottom
@@ -418,38 +548,41 @@ class _BillingScreenState extends State<BillingScreen> {
       padding: EdgeInsets.fromLTRB(16, 4, 16, 20 + bottomInset),
       children: [
         _buildSearchAndScan(context),
-        const SizedBox(height: 10),
-        _buildQuickPickChips(context, products),
+        if (query.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          _buildSearchResultsCard(context, products, billState, query: query),
+        ],
         const SizedBox(height: 16),
-        if (billState.isCartEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 36),
-            child: Column(
-              children: [
-                Icon(
-                  Icons.shopping_cart_outlined,
-                  size: 36,
-                  color: c.textTertiary,
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'Your bill cart is empty',
-                  style: context.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
+        if (billState.isCartEmpty) ...[
+          if (query.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 56),
+              child: Column(
+                children: [
+                  Icon(
+                    Icons.shopping_cart_outlined,
+                    size: 38,
+                    color: c.textTertiary,
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Tap a product above or scan a barcode to start billing.',
-                  textAlign: TextAlign.center,
-                  style: context.textTheme.bodySmall?.copyWith(
-                    color: c.textSecondary,
+                  const SizedBox(height: 10),
+                  Text(
+                    'Your bill cart is empty',
+                    style: context.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 4),
+                  Text(
+                    'Search a product above or scan a barcode to start billing.',
+                    textAlign: TextAlign.center,
+                    style: context.textTheme.bodySmall?.copyWith(
+                      color: c.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          )
-        else ...[
+        ] else ...[
           _buildCartMetaRow(context, billState),
           const SizedBox(height: 10),
           for (final item in billState.cartItems) ...[

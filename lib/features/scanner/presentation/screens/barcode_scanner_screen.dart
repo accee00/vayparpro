@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:vayparpro/core/extension/context_extension.dart';
 import 'package:vayparpro/core/route/app_routes.dart';
+import 'package:vayparpro/core/theme/app_colors.dart';
 import 'package:vayparpro/core/theme/app_radius.dart';
 import 'package:vayparpro/core/utils/app_snackbar.dart';
 import 'package:vayparpro/features/billing/presentation/bloc/billing_bloc.dart';
@@ -56,7 +57,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (widget.mode == ScanMode.lookup) {
+    if (widget.mode != ScanMode.pickBarcode) {
       context.read<ProductBloc>().add(const LoadProducts());
     }
   }
@@ -127,6 +128,11 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
       return;
     }
 
+    if (widget.mode == ScanMode.addToCart && state.lastCode != null) {
+      await _handleAddToCartScan(context, state);
+      return;
+    }
+
     if (state.lastCode == null) return;
     await _controller.stop();
     if (!context.mounted) return;
@@ -184,6 +190,58 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
     }
   }
 
+  Future<void> _handleAddToCartScan(
+    BuildContext context,
+    ScannerState state,
+  ) async {
+    final code = state.lastCode!;
+    final product = state.matchedProduct;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.hideCurrentSnackBar();
+
+    if (product != null) {
+      if (!product.isActive) {
+        showAppSnackBar(
+          context,
+          '"${product.name}" is marked inactive',
+          type: SnackBarType.failure,
+        );
+      } else {
+        final billingBloc = context.read<BillingBloc>();
+        billingBloc.add(AddProductToCart(product));
+        final lineCount = billingBloc.state.cartLineCount;
+        showAppSnackBar(
+          context,
+          'Added ${product.name} · ${Product.formatRupees(product.effectivePrice)} (${lineCount + (billingBloc.state.cartItems.any((i) => i.product.id == product.id) ? 0 : 1)} in bill)',
+        );
+      }
+    } else {
+      final router = GoRouter.of(context);
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text('No product for "$code"'),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 3),
+          action: SnackBarAction(
+            label: 'Add',
+            onPressed: () {
+              router.push(
+                AppRoutes.productForm,
+                extra: Product(name: '', barcodes: [code]),
+              );
+            },
+          ),
+        ),
+      );
+    }
+
+    _manualController.clear();
+    // Brief cooldown prevents rapid duplicate scans of the same packet.
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    if (!mounted) return;
+    _scannerBloc.add(const ScanResetRequested());
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -195,6 +253,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
         listener: _handleState,
         builder: (context, state) {
           final isPicker = widget.mode == ScanMode.pickBarcode;
+          final isAddToCart = widget.mode == ScanMode.addToCart;
 
           return Scaffold(
             backgroundColor: Colors.black,
@@ -231,6 +290,8 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                             child: Text(
                               isPicker
                                   ? 'Scan product barcode'
+                                  : isAddToCart
+                                  ? 'Scan items to bill'
                                   : 'Scan barcode',
                               style: context.textTheme.titleMedium?.copyWith(
                                 color: Colors.white,
@@ -274,7 +335,8 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                           if (!isPicker)
                             BlocBuilder<BillingBloc, BillingState>(
                               buildWhen: (p, c) =>
-                                  p.cartLineCount != c.cartLineCount,
+                                  p.cartLineCount != c.cartLineCount ||
+                                  p.grandTotal != c.grandTotal,
                               builder: (context, billState) {
                                 if (billState.cartLineCount == 0) {
                                   return const SizedBox.shrink();
@@ -282,19 +344,29 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                                 return Padding(
                                   padding: const EdgeInsets.only(bottom: 10),
                                   child: FilledButton.icon(
-                                    onPressed: () => context.pushReplacement(
-                                      AppRoutes.billing,
-                                    ),
+                                    onPressed: () {
+                                      if (isAddToCart) {
+                                        context.pop();
+                                      } else {
+                                        context.pushReplacement(
+                                          AppRoutes.billing,
+                                        );
+                                      }
+                                    },
                                     icon: const Icon(
                                       Icons.shopping_cart_outlined,
                                       size: 16,
                                     ),
                                     label: Text(
-                                      'Open bill (${billState.cartLineCount}) · ${Product.formatRupees(billState.grandTotal)}',
+                                      isAddToCart
+                                          ? 'View bill (${billState.cartLineCount}) · ${Product.formatRupees(billState.grandTotal)}'
+                                          : 'Open bill (${billState.cartLineCount}) · ${Product.formatRupees(billState.grandTotal)}',
                                     ),
                                     style: FilledButton.styleFrom(
                                       backgroundColor: c.cash,
-                                      foregroundColor: Colors.white,
+                                      foregroundColor: AppColors.onAccent(
+                                        c.cash,
+                                      ),
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 16,
                                         vertical: 10,
@@ -310,7 +382,9 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                               },
                             ),
                           Text(
-                            'Align EAN, UPC, Code 128, or QR inside the frame',
+                            isAddToCart
+                                ? 'Keep scanning — items are added automatically'
+                                : 'Align EAN, UPC, Code 128, or QR inside the frame',
                             textAlign: TextAlign.center,
                             style: context.textTheme.bodySmall?.copyWith(
                               color: Colors.white.withValues(alpha: 0.85),

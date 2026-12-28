@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vayparpro/core/constants/app_icons.dart';
 import 'package:vayparpro/core/extension/context_extension.dart';
 import 'package:vayparpro/core/route/app_routes.dart';
+import 'package:vayparpro/core/theme/app_colors.dart';
 import 'package:vayparpro/core/theme/app_radius.dart';
 import 'package:vayparpro/core/widgets/app_empty_state.dart';
 import 'package:vayparpro/core/widgets/app_summary_strip.dart';
@@ -63,8 +64,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       udhaarBloc.stream.firstWhere(
         (s) =>
-            s.status == UdhaarStatus.loaded ||
-            s.status == UdhaarStatus.failure,
+            s.status == UdhaarStatus.loaded || s.status == UdhaarStatus.failure,
       ),
     ]).timeout(const Duration(seconds: 10), onTimeout: () => const []);
   }
@@ -75,7 +75,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final storeName = context.select<StoreBloc, String>(
       (bloc) => bloc.state.profile?.storeName.trim() ?? '',
     );
-    final bills = context.watch<BillingBloc>().state.bills;
+    final billingState = context.watch<BillingBloc>().state;
+    final bills = billingState.bills;
+    final openCartCount = billingState.cartLineCount;
+    final openCartTotal = billingState.grandTotal;
     final products = context.watch<ProductBloc>().state.products;
     final totalDue = context.watch<UdhaarBloc>().state.totalDue;
 
@@ -212,18 +215,36 @@ class _HomeScreenState extends State<HomeScreen> {
                       Expanded(
                         child: FilledButton.icon(
                           onPressed: () => context.push(AppRoutes.billing),
-                          icon: const Icon(Icons.add_rounded, size: 18),
-                          label: const Text('New bill'),
+                          icon: Icon(
+                            openCartCount > 0
+                                ? Icons.shopping_cart_outlined
+                                : Icons.add_rounded,
+                            size: 18,
+                          ),
+                          label: Text(
+                            openCartCount > 0
+                                ? 'Resume ($openCartCount) · ${Product.formatRupees(openCartTotal)}'
+                                : 'New bill',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                           style: FilledButton.styleFrom(
-                            backgroundColor: c.primary,
-                            foregroundColor: c.onPrimary,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            backgroundColor: openCartCount > 0
+                                ? c.cash
+                                : c.primary,
+                            foregroundColor: openCartCount > 0
+                                ? AppColors.onAccent(c.cash)
+                                : c.onPrimary,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 14,
+                            ),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(AppRadius.md),
                             ),
                             textStyle: const TextStyle(
                               fontWeight: FontWeight.w700,
-                              fontSize: 14,
+                              fontSize: 13.5,
                             ),
                           ),
                         ),
