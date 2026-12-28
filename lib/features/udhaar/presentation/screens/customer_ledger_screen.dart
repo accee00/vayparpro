@@ -109,6 +109,7 @@ class _CustomerLedgerScreenState extends State<CustomerLedgerScreen> {
         return Scaffold(
           backgroundColor: c.bg,
           body: SafeArea(
+            bottom: false,
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 640),
@@ -303,11 +304,16 @@ class _CustomerLedgerScreenState extends State<CustomerLedgerScreen> {
                                 physics: const AlwaysScrollableScrollPhysics(
                                   parent: BouncingScrollPhysics(),
                                 ),
-                                padding: const EdgeInsets.fromLTRB(
+                                padding: EdgeInsets.fromLTRB(
                                   16,
                                   0,
                                   16,
-                                  20,
+                                  20 +
+                                      (customer.hasDue
+                                          ? 0.0
+                                          : MediaQuery.paddingOf(
+                                              context,
+                                            ).bottom),
                                 ),
                                 itemCount: entries.length,
                                 separatorBuilder: (_, _) =>
@@ -329,30 +335,37 @@ class _CustomerLedgerScreenState extends State<CustomerLedgerScreen> {
                     ),
                     if (customer.hasDue)
                       Container(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                         decoration: BoxDecoration(
                           color: c.bg,
                           border: Border(top: BorderSide(color: c.border)),
                         ),
-                        child: FilledButton.icon(
-                          onPressed: () => showRecordPaymentSheet(
-                            context,
-                            customer: customer,
-                          ),
-                          icon: const Icon(Icons.payments_outlined, size: 17),
-                          label: Text(
-                            'Record payment · ${Product.formatRupees(customer.totalDue)}',
-                          ),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: c.primary,
-                            foregroundColor: c.onPrimary,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(AppRadius.md),
+                        child: SafeArea(
+                          top: false,
+                          left: false,
+                          right: false,
+                          minimum: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                          child: FilledButton.icon(
+                            onPressed: () => showRecordPaymentSheet(
+                              context,
+                              customer: customer,
                             ),
-                            textStyle: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14,
+                            icon: const Icon(Icons.payments_outlined, size: 17),
+                            label: Text(
+                              'Record payment · ${Product.formatRupees(customer.totalDue)}',
+                            ),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: c.primary,
+                              foregroundColor: c.onPrimary,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.md,
+                                ),
+                              ),
+                              textStyle: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
                             ),
                           ),
                         ),

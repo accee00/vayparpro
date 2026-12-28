@@ -5,6 +5,7 @@ import 'package:vayparpro/features/billing/data/models/bill_model.dart';
 import 'package:vayparpro/features/billing/domain/entities/bill.dart';
 import 'package:vayparpro/features/billing/domain/entities/cart_item.dart';
 import 'package:vayparpro/features/billing/domain/entities/upi_uri.dart';
+import 'package:vayparpro/features/billing/domain/ledger_math.dart';
 import 'package:vayparpro/features/billing/domain/repositories/billing_repository.dart';
 import 'package:vayparpro/features/billing/domain/usecases/cancel_bill_usecase.dart';
 import 'package:vayparpro/features/billing/domain/usecases/complete_bill_usecase.dart';
@@ -249,6 +250,46 @@ void main() {
       expect(bloc.state.status, BillingStatus.cancelled);
       expect(bloc.state.bills.first.isCancelled, isTrue);
       expect(bloc.state.lastUpdatedProducts.first.stockQuantity, 10);
+    });
+  });
+
+  group('LedgerMath', () {
+    test('clamps stock and udhaar deltas accurately', () {
+      final stock = LedgerMath.applyStockDelta(previousStock: 2, delta: -5);
+      expect(stock.nextStock, 0);
+      expect(stock.actualDelta, -2);
+
+      final due = LedgerMath.applyUdhaarDelta(previousDue: 1000, delta: 500);
+      expect(due.nextDue, 1500);
+      expect(due.actualDelta, 500);
+    });
+
+    test('validates udhaar customer phone and name', () {
+      final now = DateTime(2026, 12, 27);
+      final base = Bill(
+        billNumber: 'VP-1',
+        storeName: 'Test Store',
+        items: const [],
+        subtotal: 500,
+        total: 500,
+        udhaarAmount: 500,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      expect(LedgerMath.validateUdhaarCustomer(base), isNotNull);
+      expect(
+        LedgerMath.validateUdhaarCustomer(
+          base.copyWith(customerPhone: '9876543210'),
+        ),
+        isNotNull,
+      );
+      expect(
+        LedgerMath.validateUdhaarCustomer(
+          base.copyWith(customerName: 'Raju', customerPhone: '+91 98765-43210'),
+        ),
+        isNull,
+      );
     });
   });
 }

@@ -157,6 +157,7 @@ class _BillingScreenState extends State<BillingScreen> {
     return Scaffold(
       backgroundColor: c.bg,
       body: SafeArea(
+        bottom: false,
         child: BlocBuilder<ProductBloc, ProductState>(
           builder: (context, productState) {
             return BlocBuilder<BillingBloc, BillingState>(
@@ -409,9 +410,12 @@ class _BillingScreenState extends State<BillingScreen> {
     BillingState billState,
   ) {
     final c = context.colors;
+    final bottomInset = billState.isCartEmpty
+        ? MediaQuery.paddingOf(context).bottom
+        : 0.0;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+      padding: EdgeInsets.fromLTRB(16, 4, 16, 20 + bottomInset),
       children: [
         _buildSearchAndScan(context),
         const SizedBox(height: 10),
@@ -592,42 +596,47 @@ class _BillingScreenState extends State<BillingScreen> {
         billState.itemDiscountTotal + billState.billDiscountAmount;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
       decoration: BoxDecoration(
         color: c.surface,
         border: Border(top: BorderSide(color: c.borderStrong)),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                '${billState.cartLineCount} ${billState.cartLineCount == 1 ? 'item' : 'items'}'
-                '${totalDisc > 0.001 ? ' · Saved ${Product.formatRupees(totalDisc)}' : ''}',
-                style: context.textTheme.bodySmall?.copyWith(
-                  color: totalDisc > 0.001 ? c.cash : c.textSecondary,
-                  fontWeight: FontWeight.w600,
+      child: SafeArea(
+        top: false,
+        left: false,
+        right: false,
+        minimum: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  '${billState.cartLineCount} ${billState.cartLineCount == 1 ? 'item' : 'items'}'
+                  '${totalDisc > 0.001 ? ' · Saved ${Product.formatRupees(totalDisc)}' : ''}',
+                  style: context.textTheme.bodySmall?.copyWith(
+                    color: totalDisc > 0.001 ? c.cash : c.textSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-              Text(
-                Product.formatRupees(billState.grandTotal),
-                style: context.textTheme.titleLarge?.copyWith(
-                  color: c.textPrimary,
-                  fontWeight: FontWeight.w800,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+                Text(
+                  Product.formatRupees(billState.grandTotal),
+                  style: context.textTheme.titleLarge?.copyWith(
+                    color: c.textPrimary,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          AuthPrimaryButton(
-            label: 'Proceed to pay',
-            trailingIcon: Icons.arrow_forward_rounded,
-            onPressed: () => context.push(AppRoutes.checkout),
-          ),
-        ],
+              ],
+            ),
+            const SizedBox(height: 10),
+            AuthPrimaryButton(
+              label: 'Proceed to pay',
+              trailingIcon: Icons.arrow_forward_rounded,
+              onPressed: () => context.push(AppRoutes.checkout),
+            ),
+          ],
+        ),
       ),
     );
   }

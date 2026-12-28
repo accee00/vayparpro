@@ -32,9 +32,20 @@ class Customer extends Equatable {
     return name.toLowerCase().contains(q) || phone.toLowerCase().contains(q);
   }
 
-  /// Normalizes phone strings to digits for duplicate matching.
-  static String normalizePhone(String raw) =>
-      raw.replaceAll(RegExp(r'[^0-9]'), '');
+  /// Normalizes phone strings to a canonical 10-digit Indian mobile number
+  /// when possible (strips `+91`, leading `0`, spaces, and dashes).
+  static String normalizePhone(String raw) {
+    var digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.length == 12 && digits.startsWith('91')) {
+      digits = digits.substring(2);
+    } else if (digits.length == 11 && digits.startsWith('0')) {
+      digits = digits.substring(1);
+    }
+    return digits;
+  }
+
+  /// Returns true when [raw] normalizes to exactly 10 digits.
+  static bool isValidPhone(String raw) => normalizePhone(raw).length == 10;
 
   Customer copyWith({
     String? id,

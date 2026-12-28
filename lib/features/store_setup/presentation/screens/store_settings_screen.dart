@@ -228,6 +228,7 @@ class _StoreSettingsScreenState extends State<StoreSettingsScreen> {
         return Scaffold(
           backgroundColor: c.bg,
           body: SafeArea(
+            bottom: false,
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final isWide = constraints.maxWidth >= _tabletBreakpoint;
@@ -508,18 +509,23 @@ class _StoreSettingsScreenState extends State<StoreSettingsScreen> {
     final label = 'Save changes';
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
       decoration: BoxDecoration(
         color: c.bg,
         border: Border(top: BorderSide(color: c.border, width: 1)),
       ),
-      child: AuthPrimaryButton(
-        label: label,
-        onPressed: _saveAndContinue,
-        isLoading: isLoading,
-        trailingIcon: isReady
-            ? Icons.check_rounded
-            : Icons.arrow_forward_rounded,
+      child: SafeArea(
+        top: false,
+        left: false,
+        right: false,
+        minimum: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        child: AuthPrimaryButton(
+          label: label,
+          onPressed: _saveAndContinue,
+          isLoading: isLoading,
+          trailingIcon: isReady
+              ? Icons.check_rounded
+              : Icons.arrow_forward_rounded,
+        ),
       ),
     );
   }

@@ -90,16 +90,17 @@ class UdhaarRemoteDataSourceImpl implements UdhaarRemoteDataSource {
         : _customersRef(uid).doc(customer.id.trim());
 
     final cleanPhone = Customer.normalizePhone(customer.phone);
-    if (cleanPhone.isNotEmpty) {
-      final dupSnap = await _customersRef(uid)
-          .where('phone', isEqualTo: cleanPhone)
-          .limit(2)
-          .get();
-      for (final doc in dupSnap.docs) {
-        if (doc.id != ref.id) {
-          final existingName = (doc.data()['name'] as String?) ?? 'Another customer';
-          throw StateError('$existingName already uses this phone number.');
-        }
+    if (!Customer.isValidPhone(cleanPhone)) {
+      throw StateError('Enter a valid 10-digit phone number.');
+    }
+    final dupSnap = await _customersRef(uid)
+        .where('phone', isEqualTo: cleanPhone)
+        .limit(2)
+        .get();
+    for (final doc in dupSnap.docs) {
+      if (doc.id != ref.id) {
+        final existingName = (doc.data()['name'] as String?) ?? 'Another customer';
+        throw StateError('$existingName already uses this phone number.');
       }
     }
 

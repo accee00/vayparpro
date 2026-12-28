@@ -387,6 +387,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         return Scaffold(
           backgroundColor: c.bg,
           body: SafeArea(
+            bottom: false,
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 640),
@@ -762,16 +763,21 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                       decoration: BoxDecoration(
                         color: c.bg,
                         border: Border(top: BorderSide(color: c.border)),
                       ),
-                      child: AuthPrimaryButton(
-                        label: _isEditing ? 'Save changes' : 'Add to stock',
-                        onPressed: _save,
-                        isLoading: state.isSaving,
-                        trailingIcon: Icons.check_rounded,
+                      child: SafeArea(
+                        top: false,
+                        left: false,
+                        right: false,
+                        minimum: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                        child: AuthPrimaryButton(
+                          label: _isEditing ? 'Save changes' : 'Add to stock',
+                          onPressed: _save,
+                          isLoading: state.isSaving,
+                          trailingIcon: Icons.check_rounded,
+                        ),
                       ),
                     ),
                   ],

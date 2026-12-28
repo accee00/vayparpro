@@ -4,6 +4,7 @@ import 'package:vayparpro/core/error/failure.dart';
 import 'package:vayparpro/core/utils/custom_logger.dart';
 import 'package:vayparpro/features/billing/data/datasources/billing_remote_data_source.dart';
 import 'package:vayparpro/features/billing/domain/entities/bill.dart';
+import 'package:vayparpro/features/billing/domain/ledger_math.dart';
 import 'package:vayparpro/features/billing/domain/repositories/billing_repository.dart';
 import 'package:vayparpro/features/products/domain/entities/product.dart';
 
@@ -89,6 +90,11 @@ class BillingRepositoryImpl implements BillingRepository {
     required Bill bill,
     required Map<String, Product> productsById,
   }) async {
+    final validationError = LedgerMath.validateUdhaarCustomer(bill);
+    if (validationError != null) {
+      return left(Failure(validationError, errorType: ErrorType.validation));
+    }
+
     logInfo(
       '[completeBill] → billNumber=${bill.billNumber}, items=${bill.items.length}, total=${bill.total}',
     );
@@ -99,6 +105,8 @@ class BillingRepositoryImpl implements BillingRepository {
       );
       logInfo('[completeBill] ← id=${res.bill.id}');
       return right(res);
+    } on StateError catch (e) {
+      return left(Failure(e.message, errorType: ErrorType.validation));
     } on FirebaseAuthException catch (e, st) {
       logError(
         '[completeBill] FirebaseAuthException(${e.code}): ${e.message}',
@@ -130,6 +138,15 @@ class BillingRepositoryImpl implements BillingRepository {
     required String reason,
     required Map<String, Product> productsById,
   }) async {
+    if (bill.isCancelled) {
+      return left(
+        const Failure(
+          'This bill is already cancelled.',
+          errorType: ErrorType.validation,
+        ),
+      );
+    }
+
     logInfo('[cancelBill] → id=${bill.id}');
     try {
       final res = await _remoteDataSource.cancelBill(

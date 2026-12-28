@@ -54,17 +54,15 @@ class _AddCustomerSheetBodyState extends State<_AddCustomerSheetBody> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
     final rawPhone = Customer.normalizePhone(_phoneController.text);
-    if (rawPhone.isNotEmpty) {
-      final existing = context.read<UdhaarBloc>().state.customers;
-      for (final c in existing) {
-        if (c.phone.isNotEmpty && c.phone == rawPhone) {
-          showAppSnackBar(
-            context,
-            '${c.name} already uses this phone number',
-            type: SnackBarType.failure,
-          );
-          return;
-        }
+    final existing = context.read<UdhaarBloc>().state.customers;
+    for (final c in existing) {
+      if (c.phone.isNotEmpty && Customer.normalizePhone(c.phone) == rawPhone) {
+        showAppSnackBar(
+          context,
+          '${c.name} already uses this phone number',
+          type: SnackBarType.failure,
+        );
+        return;
       }
     }
 
@@ -146,7 +144,7 @@ class _AddCustomerSheetBodyState extends State<_AddCustomerSheetBody> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Phone is optional. You can also enter an old pending udhaar.',
+                      'Phone number is required so each customer keeps a single udhaar ledger with no duplicates.',
                       style: context.textTheme.bodySmall?.copyWith(
                         color: c.textSecondary,
                         fontSize: 12.5,
@@ -164,12 +162,15 @@ class _AddCustomerSheetBodyState extends State<_AddCustomerSheetBody> {
                     ),
                     const SizedBox(height: 12),
                     AppTextField(
-                      label: 'Phone number (optional)',
+                      label: 'Phone number *',
                       controller: _phoneController,
                       hint: '98765 43210',
                       prefixText: '+91  ',
                       keyboardType: TextInputType.phone,
                       textInputAction: TextInputAction.next,
+                      validator: (v) => Customer.isValidPhone(v ?? '')
+                          ? null
+                          : 'Enter a valid 10-digit phone number',
                     ),
                     const SizedBox(height: 12),
                     AppTextField(

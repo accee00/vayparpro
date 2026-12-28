@@ -118,7 +118,10 @@ class _FakeBillingRepository implements BillingRepository {
 void main() {
   group('Customer entity', () {
     test('normalizes phone digits and matches search query', () {
-      expect(Customer.normalizePhone('+91 98765-43210'), '919876543210');
+      expect(Customer.normalizePhone('+91 98765-43210'), '9876543210');
+      expect(Customer.normalizePhone('09876543210'), '9876543210');
+      expect(Customer.isValidPhone('+91 98765-43210'), isTrue);
+      expect(Customer.isValidPhone('12345'), isFalse);
 
       const ramesh = Customer(name: 'Ramesh Kumar', phone: '9876543210', totalDue: 1000);
       expect(ramesh.hasDue, isTrue);

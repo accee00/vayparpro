@@ -139,6 +139,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
         return Scaffold(
           backgroundColor: c.stage,
           body: SafeArea(
+            bottom: false,
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 500),
@@ -206,108 +207,119 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                       decoration: BoxDecoration(
                         color: c.bg,
                         border: Border(top: BorderSide(color: c.border)),
                       ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          ValueListenableBuilder<bool>(
-                            valueListenable:
-                                sl<ThermalPrinterService>().isPrinting,
-                            builder: (context, isPrinting, _) {
-                              return Row(
-                                children: [
-                                  Expanded(
-                                    child: OutlinedButton.icon(
-                                      onPressed:
-                                          isPrinting ? null : _printReceipt,
-                                      icon: Icon(
-                                        isPrinting
-                                            ? Icons.hourglass_top_rounded
-                                            : Icons.print_rounded,
-                                        size: 16,
-                                      ),
-                                      label: Text(
-                                        isPrinting ? 'Printing...' : 'Print',
-                                      ),
-                                      style: OutlinedButton.styleFrom(
-                                        foregroundColor: c.textPrimary,
-                                        backgroundColor: c.surface,
-                                        side: BorderSide(color: c.borderStrong),
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: 12,
+                      child: SafeArea(
+                        top: false,
+                        left: false,
+                        right: false,
+                        minimum: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            ValueListenableBuilder<bool>(
+                              valueListenable:
+                                  sl<ThermalPrinterService>().isPrinting,
+                              builder: (context, isPrinting, _) {
+                                return Row(
+                                  children: [
+                                    Expanded(
+                                      child: OutlinedButton.icon(
+                                        onPressed:
+                                            isPrinting ? null : _printReceipt,
+                                        icon: Icon(
+                                          isPrinting
+                                              ? Icons.hourglass_top_rounded
+                                              : Icons.print_rounded,
+                                          size: 16,
                                         ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            AppRadius.md,
+                                        label: Text(
+                                          isPrinting ? 'Printing...' : 'Print',
+                                        ),
+                                        style: OutlinedButton.styleFrom(
+                                          foregroundColor: c.textPrimary,
+                                          backgroundColor: c.surface,
+                                          side: BorderSide(
+                                            color: c.borderStrong,
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 12,
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              AppRadius.md,
+                                            ),
                                           ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: OutlinedButton.icon(
-                                      onPressed: _shareReceipt,
-                                      icon: const Icon(
-                                        Icons.share_outlined,
-                                        size: 16,
-                                      ),
-                                      label: const Text('Share'),
-                                      style: OutlinedButton.styleFrom(
-                                        foregroundColor: c.textPrimary,
-                                        side: BorderSide(color: c.borderStrong),
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: 12,
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            AppRadius.md,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  if (!_bill.isCancelled) ...[
                                     const SizedBox(width: 8),
-                                    IconButton(
-                                      onPressed: state.isSaving
-                                          ? null
-                                          : _confirmCancel,
-                                      tooltip: 'Cancel bill',
-                                      icon: Icon(
-                                        Icons.cancel_outlined,
-                                        size: 19,
-                                        color: c.error,
-                                      ),
-                                      style: IconButton.styleFrom(
-                                        side: BorderSide(
-                                          color: c.error.withValues(alpha: 0.45),
+                                    Expanded(
+                                      child: OutlinedButton.icon(
+                                        onPressed: _shareReceipt,
+                                        icon: const Icon(
+                                          Icons.share_outlined,
+                                          size: 16,
                                         ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            AppRadius.md,
+                                        label: const Text('Share'),
+                                        style: OutlinedButton.styleFrom(
+                                          foregroundColor: c.textPrimary,
+                                          side: BorderSide(
+                                            color: c.borderStrong,
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 12,
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              AppRadius.md,
+                                            ),
                                           ),
                                         ),
                                       ),
                                     ),
+                                    if (!_bill.isCancelled) ...[
+                                      const SizedBox(width: 8),
+                                      IconButton(
+                                        onPressed: state.isSaving
+                                            ? null
+                                            : _confirmCancel,
+                                        tooltip: 'Cancel bill',
+                                        icon: Icon(
+                                          Icons.cancel_outlined,
+                                          size: 19,
+                                          color: c.error,
+                                        ),
+                                        style: IconButton.styleFrom(
+                                          side: BorderSide(
+                                            color: c.error.withValues(
+                                              alpha: 0.45,
+                                            ),
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              AppRadius.md,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ],
-                                ],
-                              );
-                            },
-                          ),
-                          const SizedBox(height: 8),
-                          AuthPrimaryButton(
-                            label: 'New bill',
-                            trailingIcon: Icons.add_rounded,
-                            onPressed: () =>
-                                context.pushReplacement(AppRoutes.billing),
-                          ),
-                        ],
+                                );
+                              },
+                            ),
+                            const SizedBox(height: 8),
+                            AuthPrimaryButton(
+                              label: 'New bill',
+                              trailingIcon: Icons.add_rounded,
+                              onPressed: () =>
+                                  context.pushReplacement(AppRoutes.billing),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],

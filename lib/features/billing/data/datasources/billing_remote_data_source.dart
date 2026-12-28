@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:vayparpro/core/constants/firestore_collections.dart';
 import 'package:vayparpro/features/billing/data/models/bill_model.dart';
 import 'package:vayparpro/features/billing/domain/entities/bill.dart';
+import 'package:vayparpro/features/billing/domain/ledger_math.dart';
 import 'package:vayparpro/features/billing/domain/repositories/billing_repository.dart';
 import 'package:vayparpro/features/inventory/data/models/stock_movement_model.dart';
 import 'package:vayparpro/features/inventory/domain/entities/stock_movement.dart';
@@ -11,7 +12,6 @@ import 'package:vayparpro/features/products/domain/entities/product.dart';
 import 'package:vayparpro/features/udhaar/data/models/customer_model.dart';
 import 'package:vayparpro/features/udhaar/data/models/udhaar_entry_model.dart';
 import 'package:vayparpro/features/udhaar/domain/entities/customer.dart';
-import 'package:vayparpro/features/udhaar/domain/entities/udhaar_entry.dart';
 
 abstract interface class BillingRemoteDataSource {
   Future<List<BillModel>> getBills();
@@ -81,6 +81,113 @@ class BillingRemoteDataSourceImpl implements BillingRemoteDataSource {
           .doc(uid)
           .collection(FirestoreCollections.udhaarEntries);
 
+  BillModel _billFromDoc(DocumentSnapshot<Map<String, dynamic>> doc, String uid) {
+    final data = doc.data()!;
+    return BillModel.fromJson({
+      ...data,
+      'id': doc.id,
+      'storeId': data['storeId'] ?? uid,
+    });
+  }
+
+  Future<Map<String, ProductModel>> _readProductsInTx(
+    Transaction tx,
+    String uid,
+    Iterable<BillLineItem> items,
+  ) async {
+    final result = <String, ProductModel>{};
+    final ids = <String>{
+      for (final item in items)
+        if (item.productId.trim().isNotEmpty) item.productId.trim(),
+    };
+    for (final id in ids) {
+      final snap = await tx.get(_productRef(uid, id));
+      final data = snap.data();
+      if (snap.exists && data != null) {
+        result[id] = ProductModel.fromJson({
+          ...data,
+          'id': snap.id,
+          'storeId': data['storeId'] ?? uid,
+        });
+      }
+    }
+    return result;
+  }
+
+  Future<CustomerModel?> _readCustomerInTx(
+    Transaction tx,
+    String uid,
+    String customerId,
+  ) async {
+    if (customerId.trim().isEmpty) return null;
+    final snap = await tx.get(_customersRef(uid).doc(customerId.trim()));
+    final data = snap.data();
+    if (!snap.exists || data == null) return null;
+    return CustomerModel.fromJson({
+      ...data,
+      'id': snap.id,
+      'storeId': data['storeId'] ?? uid,
+    });
+  }
+
+  void _writeStockUpdates({
+    required Transaction tx,
+    required String uid,
+    required Map<String, ProductModel> freshProducts,
+    required Iterable<BillLineItem> items,
+    required StockMovementType type,
+    required double Function(BillLineItem item) deltaOf,
+    required String note,
+    required DateTime now,
+    required List<Product> updatedProducts,
+  }) {
+    for (final item in items) {
+      final product = freshProducts[item.productId];
+      if (product == null || product.id.isEmpty) continue;
+
+      final moveRef = _movementsRef(uid).doc();
+      final res = LedgerMath.applyStockForLineItem(
+        storeId: uid,
+        product: product,
+        item: item,
+        type: type,
+        delta: deltaOf(item),
+        note: note,
+        newMovementId: moveRef.id,
+        now: now,
+      );
+
+      freshProducts[product.id] = ProductModel.fromEntity(res.product);
+      tx.update(_productRef(uid, product.id), {
+        'stockQuantity': res.product.stockQuantity,
+        'updatedAt': Timestamp.fromDate(now),
+      });
+
+      final movement = res.movement;
+      if (movement != null) {
+        final model = StockMovementModel(
+          id: movement.id,
+          storeId: movement.storeId,
+          productId: movement.productId,
+          productName: movement.productName,
+          unit: movement.unit,
+          type: movement.type,
+          quantityDelta: movement.quantityDelta,
+          previousStock: movement.previousStock,
+          newStock: movement.newStock,
+          note: movement.note,
+          createdAt: movement.createdAt,
+        );
+        tx.set(moveRef, model.toJson());
+      }
+      updatedProducts.add(res.product);
+    }
+  }
+
+  void _writeUdhaarEntry(Transaction tx, String uid, UdhaarEntryModel model) {
+    tx.set(_udhaarEntriesRef(uid).doc(model.id), model.toJson());
+  }
+
   @override
   Future<List<BillModel>> getBills() async {
     final uid = _requireUid();
@@ -88,15 +195,7 @@ class BillingRemoteDataSourceImpl implements BillingRemoteDataSource {
         .orderBy('createdAt', descending: true)
         .limit(50)
         .get();
-    return snapshot.docs
-        .map(
-          (doc) => BillModel.fromJson({
-            ...doc.data(),
-            'id': doc.id,
-            'storeId': doc.data()['storeId'] ?? uid,
-          }),
-        )
-        .toList();
+    return snapshot.docs.map((doc) => _billFromDoc(doc, uid)).toList();
   }
 
   @override
@@ -109,15 +208,7 @@ class BillingRemoteDataSourceImpl implements BillingRemoteDataSource {
         .where('createdAt', isLessThan: Timestamp.fromDate(end))
         .orderBy('createdAt', descending: true)
         .get();
-    return snapshot.docs
-        .map(
-          (doc) => BillModel.fromJson({
-            ...doc.data(),
-            'id': doc.id,
-            'storeId': doc.data()['storeId'] ?? uid,
-          }),
-        )
-        .toList();
+    return snapshot.docs.map((doc) => _billFromDoc(doc, uid)).toList();
   }
 
   @override
@@ -126,13 +217,8 @@ class BillingRemoteDataSourceImpl implements BillingRemoteDataSource {
     if (cleanId.isEmpty) return null;
     final uid = _requireUid();
     final doc = await _billsRef(uid).doc(cleanId).get();
-    final data = doc.data();
-    if (!doc.exists || data == null) return null;
-    return BillModel.fromJson({
-      ...data,
-      'id': doc.id,
-      'storeId': data['storeId'] ?? uid,
-    });
+    if (!doc.exists || doc.data() == null) return null;
+    return _billFromDoc(doc, uid);
   }
 
   @override
@@ -143,74 +229,75 @@ class BillingRemoteDataSourceImpl implements BillingRemoteDataSource {
     final uid = _requireUid();
     final now = DateTime.now();
     final billRef = _billsRef(uid).doc();
+    final hasUdhaar = bill.udhaarAmount > 0.001;
+    final cleanPhone = Customer.normalizePhone(bill.customerPhone);
+
+    // Resolve existing customer by unique 10-digit phone before transaction.
+    var resolvedCustomerId = bill.customerId.trim();
+    if (hasUdhaar && resolvedCustomerId.isEmpty) {
+      final matchSnap = await _customersRef(uid)
+          .where('phone', isEqualTo: cleanPhone)
+          .limit(1)
+          .get();
+      if (matchSnap.docs.isNotEmpty) {
+        resolvedCustomerId = matchSnap.docs.first.id;
+      }
+    }
 
     return _fireStore.runTransaction<CompleteBillResult>((tx) async {
-      // 1. ALL reads must happen before any writes inside a Firestore transaction.
-      CustomerModel? existingCustomer;
-      final requestedCustomerId = bill.customerId.trim();
-      if (bill.udhaarAmount > 0.001 && requestedCustomerId.isNotEmpty) {
-        final custSnap = await tx.get(
-          _customersRef(uid).doc(requestedCustomerId),
-        );
-        final custData = custSnap.data();
-        if (custSnap.exists && custData != null) {
-          existingCustomer = CustomerModel.fromJson({
-            ...custData,
-            'id': custSnap.id,
-            'storeId': custData['storeId'] ?? uid,
-          });
-        }
-      }
+      // Reads first
+      final existingCustomer = hasUdhaar
+          ? await _readCustomerInTx(tx, uid, resolvedCustomerId)
+          : null;
+      final freshProducts = await _readProductsInTx(tx, uid, bill.items);
 
-      final freshProducts = <String, ProductModel>{};
-      final uniqueProductIds = <String>{
-        for (final item in bill.items)
-          if (item.productId.trim().isNotEmpty) item.productId.trim(),
-      };
-      for (final productId in uniqueProductIds) {
-        final prodSnap = await tx.get(_productRef(uid, productId));
-        final prodData = prodSnap.data();
-        if (prodSnap.exists && prodData != null) {
-          freshProducts[productId] = ProductModel.fromJson({
-            ...prodData,
-            'id': prodSnap.id,
-            'storeId': prodData['storeId'] ?? uid,
-          });
-        }
-      }
-
-      // 2. Compute updated customer balance from fresh server state.
+      // Compute transitions using pure LedgerMath helpers
       Customer? updatedCustomer;
-      String resolvedCustomerId = '';
-      var prevDue = 0.0;
-      if (bill.udhaarAmount > 0.001) {
-        final cleanName = bill.customerName.trim();
-        final cleanPhone = Customer.normalizePhone(bill.customerPhone);
-        if (existingCustomer != null) {
-          resolvedCustomerId = existingCustomer.id;
-          prevDue = existingCustomer.totalDue;
-          final nextDue = (prevDue + bill.udhaarAmount)
-              .clamp(0, 100000000)
-              .toDouble();
-          updatedCustomer = existingCustomer.copyWith(
-            totalDue: nextDue,
-            lastActivityAt: now,
-            updatedAt: now,
-          );
-        } else if (cleanName.isNotEmpty) {
-          final newCustomerRef = _customersRef(uid).doc();
-          resolvedCustomerId = newCustomerRef.id;
-          prevDue = 0.0;
-          updatedCustomer = CustomerModel(
-            id: resolvedCustomerId,
-            storeId: uid,
-            name: cleanName,
-            phone: cleanPhone,
-            totalDue: bill.udhaarAmount.clamp(0, 100000000).toDouble(),
-            lastActivityAt: now,
-            createdAt: now,
-            updatedAt: now,
-          );
+      String finalCustomerId = '';
+      UdhaarEntryModel? entryModel;
+
+      if (hasUdhaar) {
+        final newCustomerRef = _customersRef(uid).doc();
+        final newEntryRef = _udhaarEntriesRef(uid).doc();
+        final udhaarRes = LedgerMath.applyUdhaarForBill(
+          storeId: uid,
+          billId: billRef.id,
+          billNumber: bill.billNumber,
+          udhaarAmount: bill.udhaarAmount,
+          customerName: bill.customerName,
+          cleanPhone: cleanPhone,
+          newCustomerId: newCustomerRef.id,
+          newEntryId: newEntryRef.id,
+          existingCustomer: existingCustomer,
+          now: now,
+        );
+        updatedCustomer = udhaarRes.customer;
+        finalCustomerId = updatedCustomer.id;
+        entryModel = UdhaarEntryModel(
+          id: udhaarRes.entry.id,
+          storeId: udhaarRes.entry.storeId,
+          customerId: udhaarRes.entry.customerId,
+          customerName: udhaarRes.entry.customerName,
+          type: udhaarRes.entry.type,
+          amountDelta: udhaarRes.entry.amountDelta,
+          previousDue: udhaarRes.entry.previousDue,
+          newDue: udhaarRes.entry.newDue,
+          paymentMode: udhaarRes.entry.paymentMode,
+          billId: udhaarRes.entry.billId,
+          billNumber: udhaarRes.entry.billNumber,
+          note: udhaarRes.entry.note,
+          createdAt: udhaarRes.entry.createdAt,
+        );
+
+        final custRef = _customersRef(uid).doc(finalCustomerId);
+        if (udhaarRes.isNew) {
+          tx.set(custRef, CustomerModel.fromEntity(updatedCustomer).toJson());
+        } else {
+          tx.update(custRef, {
+            'totalDue': updatedCustomer.totalDue,
+            'lastActivityAt': Timestamp.fromDate(now),
+            'updatedAt': Timestamp.fromDate(now),
+          });
         }
       }
 
@@ -218,91 +305,31 @@ class BillingRemoteDataSourceImpl implements BillingRemoteDataSource {
         bill.copyWith(
           id: billRef.id,
           storeId: uid,
-          customerId: resolvedCustomerId,
+          customerId: finalCustomerId,
+          customerPhone: hasUdhaar ? cleanPhone : bill.customerPhone.trim(),
           status: BillStatus.completed,
           createdAt: now,
           updatedAt: now,
         ),
       );
 
-      // 3. Perform all atomic writes.
       tx.set(billRef, savedBill.toJson());
-
-      if (updatedCustomer != null) {
-        final customerRef = _customersRef(uid).doc(updatedCustomer.id);
-        if (existingCustomer == null) {
-          tx.set(
-            customerRef,
-            CustomerModel.fromEntity(updatedCustomer).toJson(),
-          );
-        } else {
-          tx.update(customerRef, {
-            'totalDue': updatedCustomer.totalDue,
-            'lastActivityAt': Timestamp.fromDate(now),
-            'updatedAt': Timestamp.fromDate(now),
-          });
-        }
-
-        final entryRef = _udhaarEntriesRef(uid).doc();
-        final entry = UdhaarEntryModel(
-          id: entryRef.id,
-          storeId: uid,
-          customerId: updatedCustomer.id,
-          customerName: updatedCustomer.name,
-          type: UdhaarEntryType.credit,
-          amountDelta: savedBill.udhaarAmount,
-          previousDue: prevDue,
-          newDue: updatedCustomer.totalDue,
-          paymentMode: UdhaarPaymentMode.none,
-          billId: savedBill.id,
-          billNumber: savedBill.billNumber,
-          note: 'Bill ${savedBill.billNumber}',
-          createdAt: now,
-        );
-        tx.set(entryRef, entry.toJson());
+      if (entryModel != null) {
+        _writeUdhaarEntry(tx, uid, entryModel);
       }
 
       final updatedProducts = <Product>[];
-      for (final item in savedBill.items) {
-        final product = freshProducts[item.productId];
-        if (product == null || product.id.isEmpty) continue;
-
-        final prevStock = product.stockQuantity;
-        final nextStock = (prevStock - item.quantity)
-            .clamp(0, 10000000)
-            .toDouble();
-        final actualDelta = nextStock - prevStock;
-        final updatedProduct = product.copyWith(
-          stockQuantity: nextStock,
-          updatedAt: now,
-        );
-        freshProducts[product.id] = ProductModel.fromEntity(updatedProduct);
-
-        tx.update(_productRef(uid, product.id), {
-          'stockQuantity': nextStock,
-          'updatedAt': Timestamp.fromDate(now),
-        });
-
-        if (actualDelta != 0) {
-          final moveRef = _movementsRef(uid).doc();
-          final move = StockMovementModel(
-            id: moveRef.id,
-            storeId: uid,
-            productId: product.id,
-            productName: item.name.trim(),
-            unit: item.unit,
-            type: StockMovementType.sale,
-            quantityDelta: actualDelta,
-            previousStock: prevStock,
-            newStock: nextStock,
-            note: savedBill.billNumber,
-            createdAt: now,
-          );
-          tx.set(moveRef, move.toJson());
-        }
-
-        updatedProducts.add(updatedProduct);
-      }
+      _writeStockUpdates(
+        tx: tx,
+        uid: uid,
+        freshProducts: freshProducts,
+        items: savedBill.items,
+        type: StockMovementType.sale,
+        deltaOf: (item) => -item.quantity,
+        note: savedBill.billNumber,
+        now: now,
+        updatedProducts: updatedProducts,
+      );
 
       return CompleteBillResult(
         bill: savedBill,
@@ -324,55 +351,22 @@ class BillingRemoteDataSourceImpl implements BillingRemoteDataSource {
     final billRef = _billsRef(uid).doc(bill.id);
 
     return _fireStore.runTransaction<CancelBillResult>((tx) async {
-      // 1. ALL reads first (never trust cached Bill status, Product stock, or Customer due).
+      // Reads first
       final billSnap = await tx.get(billRef);
-      final billData = billSnap.data();
-      if (!billSnap.exists || billData == null) {
+      if (!billSnap.exists || billSnap.data() == null) {
         throw StateError('Bill was not found.');
       }
-      final freshBill = BillModel.fromJson({
-        ...billData,
-        'id': billSnap.id,
-        'storeId': billData['storeId'] ?? uid,
-      });
+      final freshBill = _billFromDoc(billSnap, uid);
       if (freshBill.isCancelled) {
         throw StateError('This bill is already cancelled.');
       }
 
-      CustomerModel? existingCustomer;
-      if (freshBill.udhaarAmount > 0.001 &&
-          freshBill.customerId.trim().isNotEmpty) {
-        final custSnap = await tx.get(
-          _customersRef(uid).doc(freshBill.customerId.trim()),
-        );
-        final custData = custSnap.data();
-        if (custSnap.exists && custData != null) {
-          existingCustomer = CustomerModel.fromJson({
-            ...custData,
-            'id': custSnap.id,
-            'storeId': custData['storeId'] ?? uid,
-          });
-        }
-      }
+      final existingCustomer = freshBill.udhaarAmount > 0.001
+          ? await _readCustomerInTx(tx, uid, freshBill.customerId)
+          : null;
+      final freshProducts = await _readProductsInTx(tx, uid, freshBill.items);
 
-      final freshProducts = <String, ProductModel>{};
-      final uniqueProductIds = <String>{
-        for (final item in freshBill.items)
-          if (item.productId.trim().isNotEmpty) item.productId.trim(),
-      };
-      for (final productId in uniqueProductIds) {
-        final prodSnap = await tx.get(_productRef(uid, productId));
-        final prodData = prodSnap.data();
-        if (prodSnap.exists && prodData != null) {
-          freshProducts[productId] = ProductModel.fromJson({
-            ...prodData,
-            'id': prodSnap.id,
-            'storeId': prodData['storeId'] ?? uid,
-          });
-        }
-      }
-
-      // 2. Perform all atomic writes.
+      // Atomic writes
       tx.update(billRef, {
         'status': BillStatus.cancelled.name,
         'cancelReason': cleanReason,
@@ -382,85 +376,57 @@ class BillingRemoteDataSourceImpl implements BillingRemoteDataSource {
 
       Customer? updatedCustomer;
       if (existingCustomer != null) {
-        final prevDue = existingCustomer.totalDue;
-        final nextDue = (prevDue - freshBill.udhaarAmount)
-            .clamp(0, 100000000)
-            .toDouble();
-        final actualDelta = nextDue - prevDue;
-        updatedCustomer = existingCustomer.copyWith(
-          totalDue: nextDue,
-          lastActivityAt: now,
-          updatedAt: now,
+        final newEntryRef = _udhaarEntriesRef(uid).doc();
+        final res = LedgerMath.reverseUdhaarForCancel(
+          storeId: uid,
+          bill: freshBill,
+          cleanReason: cleanReason,
+          newEntryId: newEntryRef.id,
+          existingCustomer: existingCustomer,
+          now: now,
         );
+        updatedCustomer = res.customer;
         tx.update(_customersRef(uid).doc(existingCustomer.id), {
-          'totalDue': nextDue,
+          'totalDue': updatedCustomer.totalDue,
           'lastActivityAt': Timestamp.fromDate(now),
           'updatedAt': Timestamp.fromDate(now),
         });
-        if (actualDelta != 0) {
-          final entryRef = _udhaarEntriesRef(uid).doc();
-          final entry = UdhaarEntryModel(
-            id: entryRef.id,
-            storeId: uid,
-            customerId: existingCustomer.id,
-            customerName: existingCustomer.name,
-            type: UdhaarEntryType.billCancel,
-            amountDelta: actualDelta,
-            previousDue: prevDue,
-            newDue: nextDue,
-            paymentMode: UdhaarPaymentMode.none,
-            billId: freshBill.id,
-            billNumber: freshBill.billNumber,
-            note: cleanReason.isEmpty
-                ? 'Cancelled ${freshBill.billNumber}'
-                : cleanReason,
-            createdAt: now,
+        final entry = res.entry;
+        if (entry != null) {
+          _writeUdhaarEntry(
+            tx,
+            uid,
+            UdhaarEntryModel(
+              id: entry.id,
+              storeId: entry.storeId,
+              customerId: entry.customerId,
+              customerName: entry.customerName,
+              type: entry.type,
+              amountDelta: entry.amountDelta,
+              previousDue: entry.previousDue,
+              newDue: entry.newDue,
+              paymentMode: entry.paymentMode,
+              billId: entry.billId,
+              billNumber: entry.billNumber,
+              note: entry.note,
+              createdAt: entry.createdAt,
+            ),
           );
-          tx.set(entryRef, entry.toJson());
         }
       }
 
       final updatedProducts = <Product>[];
-      for (final item in freshBill.items) {
-        final product = freshProducts[item.productId];
-        if (product == null || product.id.isEmpty) continue;
-
-        final prevStock = product.stockQuantity;
-        final nextStock = (prevStock + item.quantity)
-            .clamp(0, 10000000)
-            .toDouble();
-        final actualDelta = nextStock - prevStock;
-        final updatedProduct = product.copyWith(
-          stockQuantity: nextStock,
-          updatedAt: now,
-        );
-        freshProducts[product.id] = ProductModel.fromEntity(updatedProduct);
-
-        tx.update(_productRef(uid, product.id), {
-          'stockQuantity': nextStock,
-          'updatedAt': Timestamp.fromDate(now),
-        });
-
-        if (actualDelta != 0) {
-          final moveRef = _movementsRef(uid).doc();
-          final move = StockMovementModel(
-            id: moveRef.id,
-            storeId: uid,
-            productId: product.id,
-            productName: item.name.trim(),
-            unit: item.unit,
-            type: StockMovementType.returnSale,
-            quantityDelta: actualDelta,
-            previousStock: prevStock,
-            newStock: nextStock,
-            note: 'Cancelled ${freshBill.billNumber}',
-            createdAt: now,
-          );
-          tx.set(moveRef, move.toJson());
-        }
-
-        updatedProducts.add(updatedProduct);
-      }
+      _writeStockUpdates(
+        tx: tx,
+        uid: uid,
+        freshProducts: freshProducts,
+        items: freshBill.items,
+        type: StockMovementType.returnSale,
+        deltaOf: (item) => item.quantity,
+        note: 'Cancelled ${freshBill.billNumber}',
+        now: now,
+        updatedProducts: updatedProducts,
+      );
 
       return CancelBillResult(
         bill: freshBill.copyWith(
